@@ -1,0 +1,1301 @@
+{
+  "meta": {
+    "source": "模拟试点数据",
+    "disclaimer": "按聊城大学西校区楠苑/雅苑/湖苑三食堂结构模拟的教学演示数据，非食堂官方发布；价格与营养值为估算值。",
+    "version": "1.1",
+    "canteens": [
+      "楠苑",
+      "雅苑",
+      "湖苑"
+    ],
+    "fields": [
+      "id",
+      "name",
+      "canteen",
+      "window",
+      "price",
+      "kind",
+      "kcal",
+      "protein",
+      "veg",
+      "spicy",
+      "main",
+      "allergens"
+    ],
+    "note": "v1.1 增补三个食堂的早餐蛋/豆浆/粥，避免早餐只能配正餐菜"
+  },
+  "dishes": [
+    {
+      "id": "NY-01",
+      "name": "米饭",
+      "canteen": "楠苑",
+      "window": "一楼主食窗口",
+      "price": 0.5,
+      "kind": "主食",
+      "kcal": 180,
+      "protein": 3.5,
+      "veg": 0,
+      "spicy": 0,
+      "main": "大米",
+      "allergens": []
+    },
+    {
+      "id": "NY-02",
+      "name": "馒头",
+      "canteen": "楠苑",
+      "window": "一楼主食窗口",
+      "price": 0.5,
+      "kind": "主食",
+      "kcal": 250,
+      "protein": 6.0,
+      "veg": 0,
+      "spicy": 0,
+      "main": "小麦",
+      "allergens": [
+        "小麦"
+      ]
+    },
+    {
+      "id": "NY-03",
+      "name": "杂粮饭",
+      "canteen": "楠苑",
+      "window": "一楼主食窗口",
+      "price": 1.5,
+      "kind": "主食",
+      "kcal": 200,
+      "protein": 5.0,
+      "veg": 20,
+      "spicy": 0,
+      "main": "杂粮",
+      "allergens": []
+    },
+    {
+      "id": "NY-04",
+      "name": "牛肉拉面",
+      "canteen": "楠苑",
+      "window": "一楼面食窗口",
+      "price": 8.0,
+      "kind": "主食",
+      "kcal": 560,
+      "protein": 24.0,
+      "veg": 30,
+      "spicy": 1,
+      "main": "牛肉",
+      "allergens": [
+        "小麦",
+        "牛肉"
+      ]
+    },
+    {
+      "id": "NY-05",
+      "name": "手抓饼",
+      "canteen": "楠苑",
+      "window": "一楼面食窗口",
+      "price": 4.0,
+      "kind": "主食",
+      "kcal": 380,
+      "protein": 8.0,
+      "veg": 10,
+      "spicy": 0,
+      "main": "小麦",
+      "allergens": [
+        "小麦"
+      ]
+    },
+    {
+      "id": "NY-06",
+      "name": "红烧鸡块",
+      "canteen": "楠苑",
+      "window": "二楼家常菜",
+      "price": 6.5,
+      "kind": "荤",
+      "kcal": 320,
+      "protein": 22.0,
+      "veg": 30,
+      "spicy": 1,
+      "main": "鸡肉",
+      "allergens": []
+    },
+    {
+      "id": "NY-07",
+      "name": "土豆烧牛肉",
+      "canteen": "楠苑",
+      "window": "二楼家常菜",
+      "price": 8.0,
+      "kind": "荤",
+      "kcal": 350,
+      "protein": 24.0,
+      "veg": 40,
+      "spicy": 0,
+      "main": "牛肉",
+      "allergens": [
+        "牛肉"
+      ]
+    },
+    {
+      "id": "NY-08",
+      "name": "糖醋里脊",
+      "canteen": "楠苑",
+      "window": "二楼家常菜",
+      "price": 7.0,
+      "kind": "荤",
+      "kcal": 380,
+      "protein": 18.0,
+      "veg": 10,
+      "spicy": 0,
+      "main": "猪肉",
+      "allergens": []
+    },
+    {
+      "id": "NY-09",
+      "name": "清蒸鲈鱼",
+      "canteen": "楠苑",
+      "window": "二楼家常菜",
+      "price": 8.5,
+      "kind": "荤",
+      "kcal": 220,
+      "protein": 26.0,
+      "veg": 10,
+      "spicy": 0,
+      "main": "鱼",
+      "allergens": [
+        "鱼"
+      ]
+    },
+    {
+      "id": "NY-10",
+      "name": "辣子鸡丁",
+      "canteen": "楠苑",
+      "window": "二楼家常菜",
+      "price": 6.5,
+      "kind": "荤",
+      "kcal": 360,
+      "protein": 21.0,
+      "veg": 20,
+      "spicy": 3,
+      "main": "鸡肉",
+      "allergens": []
+    },
+    {
+      "id": "NY-11",
+      "name": "可乐鸡翅",
+      "canteen": "楠苑",
+      "window": "二楼家常菜",
+      "price": 7.0,
+      "kind": "荤",
+      "kcal": 360,
+      "protein": 20.0,
+      "veg": 0,
+      "spicy": 0,
+      "main": "鸡肉",
+      "allergens": []
+    },
+    {
+      "id": "NY-12",
+      "name": "番茄炒蛋",
+      "canteen": "楠苑",
+      "window": "二楼家常菜",
+      "price": 4.0,
+      "kind": "半荤",
+      "kcal": 200,
+      "protein": 12.0,
+      "veg": 80,
+      "spicy": 0,
+      "main": "鸡蛋",
+      "allergens": [
+        "鸡蛋"
+      ]
+    },
+    {
+      "id": "NY-13",
+      "name": "青椒肉丝",
+      "canteen": "楠苑",
+      "window": "二楼家常菜",
+      "price": 5.5,
+      "kind": "半荤",
+      "kcal": 260,
+      "protein": 16.0,
+      "veg": 60,
+      "spicy": 1,
+      "main": "猪肉",
+      "allergens": []
+    },
+    {
+      "id": "NY-14",
+      "name": "宫保鸡丁",
+      "canteen": "楠苑",
+      "window": "二楼家常菜",
+      "price": 6.0,
+      "kind": "半荤",
+      "kcal": 340,
+      "protein": 20.0,
+      "veg": 40,
+      "spicy": 2,
+      "main": "鸡肉",
+      "allergens": [
+        "花生"
+      ]
+    },
+    {
+      "id": "NY-15",
+      "name": "豆腐炖肉",
+      "canteen": "楠苑",
+      "window": "二楼家常菜",
+      "price": 5.0,
+      "kind": "半荤",
+      "kcal": 280,
+      "protein": 18.0,
+      "veg": 50,
+      "spicy": 0,
+      "main": "猪肉",
+      "allergens": [
+        "大豆"
+      ]
+    },
+    {
+      "id": "NY-16",
+      "name": "香菇滑鸡",
+      "canteen": "楠苑",
+      "window": "二楼家常菜",
+      "price": 6.5,
+      "kind": "半荤",
+      "kcal": 300,
+      "protein": 21.0,
+      "veg": 70,
+      "spicy": 0,
+      "main": "鸡肉",
+      "allergens": []
+    },
+    {
+      "id": "NY-17",
+      "name": "清炒时蔬",
+      "canteen": "楠苑",
+      "window": "二楼素菜窗口",
+      "price": 2.5,
+      "kind": "素",
+      "kcal": 90,
+      "protein": 3.0,
+      "veg": 180,
+      "spicy": 0,
+      "main": "时蔬",
+      "allergens": []
+    },
+    {
+      "id": "NY-18",
+      "name": "蒜蓉西兰花",
+      "canteen": "楠苑",
+      "window": "二楼素菜窗口",
+      "price": 3.5,
+      "kind": "素",
+      "kcal": 100,
+      "protein": 4.0,
+      "veg": 200,
+      "spicy": 0,
+      "main": "西兰花",
+      "allergens": []
+    },
+    {
+      "id": "NY-19",
+      "name": "干煸豆角",
+      "canteen": "楠苑",
+      "window": "二楼素菜窗口",
+      "price": 3.0,
+      "kind": "素",
+      "kcal": 160,
+      "protein": 5.0,
+      "veg": 150,
+      "spicy": 1,
+      "main": "豆角",
+      "allergens": []
+    },
+    {
+      "id": "NY-20",
+      "name": "醋溜白菜",
+      "canteen": "楠苑",
+      "window": "二楼素菜窗口",
+      "price": 2.0,
+      "kind": "素",
+      "kcal": 80,
+      "protein": 2.0,
+      "veg": 170,
+      "spicy": 0,
+      "main": "白菜",
+      "allergens": []
+    },
+    {
+      "id": "NY-21",
+      "name": "家常豆腐",
+      "canteen": "楠苑",
+      "window": "二楼素菜窗口",
+      "price": 3.5,
+      "kind": "素",
+      "kcal": 180,
+      "protein": 12.0,
+      "veg": 60,
+      "spicy": 0,
+      "main": "豆腐",
+      "allergens": [
+        "大豆"
+      ]
+    },
+    {
+      "id": "NY-22",
+      "name": "红烧茄子",
+      "canteen": "楠苑",
+      "window": "二楼素菜窗口",
+      "price": 3.5,
+      "kind": "素",
+      "kcal": 220,
+      "protein": 3.0,
+      "veg": 130,
+      "spicy": 0,
+      "main": "茄子",
+      "allergens": []
+    },
+    {
+      "id": "NY-23",
+      "name": "凉拌黄瓜",
+      "canteen": "楠苑",
+      "window": "二楼素菜窗口",
+      "price": 2.0,
+      "kind": "素",
+      "kcal": 50,
+      "protein": 1.0,
+      "veg": 140,
+      "spicy": 0,
+      "main": "黄瓜",
+      "allergens": []
+    },
+    {
+      "id": "NY-24",
+      "name": "紫菜蛋花汤",
+      "canteen": "楠苑",
+      "window": "一楼汤粥窗口",
+      "price": 1.5,
+      "kind": "汤",
+      "kcal": 60,
+      "protein": 3.0,
+      "veg": 20,
+      "spicy": 0,
+      "main": "紫菜",
+      "allergens": [
+        "鸡蛋"
+      ]
+    },
+    {
+      "id": "NY-25",
+      "name": "麻辣烫",
+      "canteen": "楠苑",
+      "window": "二楼小吃窗口",
+      "price": 12.0,
+      "kind": "半荤",
+      "kcal": 650,
+      "protein": 18.0,
+      "veg": 200,
+      "spicy": 2,
+      "main": "混合",
+      "allergens": [
+        "大豆"
+      ]
+    },
+    {
+      "id": "NY-26",
+      "name": "冬瓜排骨汤",
+      "canteen": "楠苑",
+      "window": "一楼汤粥窗口",
+      "price": 3.0,
+      "kind": "汤",
+      "kcal": 120,
+      "protein": 8.0,
+      "veg": 60,
+      "spicy": 0,
+      "main": "排骨",
+      "allergens": []
+    },
+    {
+      "id": "NY-27",
+      "name": "酸辣汤",
+      "canteen": "楠苑",
+      "window": "一楼汤粥窗口",
+      "price": 2.0,
+      "kind": "汤",
+      "kcal": 90,
+      "protein": 4.0,
+      "veg": 30,
+      "spicy": 2,
+      "main": "豆腐",
+      "allergens": [
+        "大豆"
+      ]
+    },
+    {
+      "id": "YY-01",
+      "name": "米饭",
+      "canteen": "雅苑",
+      "window": "一楼主食窗口",
+      "price": 0.5,
+      "kind": "主食",
+      "kcal": 180,
+      "protein": 3.5,
+      "veg": 0,
+      "spicy": 0,
+      "main": "大米",
+      "allergens": []
+    },
+    {
+      "id": "YY-02",
+      "name": "花卷",
+      "canteen": "雅苑",
+      "window": "一楼主食窗口",
+      "price": 0.5,
+      "kind": "主食",
+      "kcal": 230,
+      "protein": 5.0,
+      "veg": 0,
+      "spicy": 0,
+      "main": "小麦",
+      "allergens": [
+        "小麦"
+      ]
+    },
+    {
+      "id": "YY-03",
+      "name": "蛋炒饭",
+      "canteen": "雅苑",
+      "window": "一楼主食窗口",
+      "price": 5.0,
+      "kind": "主食",
+      "kcal": 480,
+      "protein": 14.0,
+      "veg": 40,
+      "spicy": 0,
+      "main": "鸡蛋",
+      "allergens": [
+        "鸡蛋"
+      ]
+    },
+    {
+      "id": "YY-04",
+      "name": "炸酱面",
+      "canteen": "雅苑",
+      "window": "一楼面食窗口",
+      "price": 7.0,
+      "kind": "主食",
+      "kcal": 520,
+      "protein": 20.0,
+      "veg": 30,
+      "spicy": 0,
+      "main": "小麦",
+      "allergens": [
+        "小麦",
+        "大豆"
+      ]
+    },
+    {
+      "id": "YY-05",
+      "name": "小米粥",
+      "canteen": "雅苑",
+      "window": "一楼主食窗口",
+      "price": 1.0,
+      "kind": "主食",
+      "kcal": 90,
+      "protein": 3.0,
+      "veg": 0,
+      "spicy": 0,
+      "main": "小米",
+      "allergens": []
+    },
+    {
+      "id": "YY-06",
+      "name": "红烧肉",
+      "canteen": "雅苑",
+      "window": "二楼家常菜",
+      "price": 8.0,
+      "kind": "荤",
+      "kcal": 460,
+      "protein": 18.0,
+      "veg": 10,
+      "spicy": 0,
+      "main": "猪肉",
+      "allergens": []
+    },
+    {
+      "id": "YY-07",
+      "name": "麻辣香锅",
+      "canteen": "雅苑",
+      "window": "二楼家常菜",
+      "price": 9.0,
+      "kind": "荤",
+      "kcal": 520,
+      "protein": 25.0,
+      "veg": 120,
+      "spicy": 3,
+      "main": "混合",
+      "allergens": []
+    },
+    {
+      "id": "YY-08",
+      "name": "黑椒牛柳",
+      "canteen": "雅苑",
+      "window": "二楼家常菜",
+      "price": 8.5,
+      "kind": "荤",
+      "kcal": 330,
+      "protein": 26.0,
+      "veg": 50,
+      "spicy": 1,
+      "main": "牛肉",
+      "allergens": [
+        "牛肉"
+      ]
+    },
+    {
+      "id": "YY-09",
+      "name": "奥尔良鸡腿",
+      "canteen": "雅苑",
+      "window": "二楼家常菜",
+      "price": 7.0,
+      "kind": "荤",
+      "kcal": 380,
+      "protein": 24.0,
+      "veg": 0,
+      "spicy": 1,
+      "main": "鸡肉",
+      "allergens": []
+    },
+    {
+      "id": "YY-10",
+      "name": "番茄牛腩",
+      "canteen": "雅苑",
+      "window": "二楼家常菜",
+      "price": 8.5,
+      "kind": "荤",
+      "kcal": 340,
+      "protein": 25.0,
+      "veg": 60,
+      "spicy": 0,
+      "main": "牛肉",
+      "allergens": [
+        "牛肉"
+      ]
+    },
+    {
+      "id": "YY-11",
+      "name": "清炒虾仁",
+      "canteen": "雅苑",
+      "window": "二楼家常菜",
+      "price": 7.5,
+      "kind": "荤",
+      "kcal": 210,
+      "protein": 22.0,
+      "veg": 30,
+      "spicy": 0,
+      "main": "虾",
+      "allergens": [
+        "虾"
+      ]
+    },
+    {
+      "id": "YY-12",
+      "name": "鱼香肉丝",
+      "canteen": "雅苑",
+      "window": "二楼家常菜",
+      "price": 5.5,
+      "kind": "半荤",
+      "kcal": 290,
+      "protein": 15.0,
+      "veg": 50,
+      "spicy": 1,
+      "main": "猪肉",
+      "allergens": []
+    },
+    {
+      "id": "YY-13",
+      "name": "西红柿炒蛋",
+      "canteen": "雅苑",
+      "window": "二楼家常菜",
+      "price": 4.0,
+      "kind": "半荤",
+      "kcal": 190,
+      "protein": 12.0,
+      "veg": 80,
+      "spicy": 0,
+      "main": "鸡蛋",
+      "allergens": [
+        "鸡蛋"
+      ]
+    },
+    {
+      "id": "YY-14",
+      "name": "肉末茄子",
+      "canteen": "雅苑",
+      "window": "二楼家常菜",
+      "price": 4.5,
+      "kind": "半荤",
+      "kcal": 260,
+      "protein": 11.0,
+      "veg": 90,
+      "spicy": 0,
+      "main": "猪肉",
+      "allergens": []
+    },
+    {
+      "id": "YY-15",
+      "name": "鸡丝豆角",
+      "canteen": "雅苑",
+      "window": "二楼家常菜",
+      "price": 5.0,
+      "kind": "半荤",
+      "kcal": 230,
+      "protein": 18.0,
+      "veg": 80,
+      "spicy": 0,
+      "main": "鸡肉",
+      "allergens": []
+    },
+    {
+      "id": "YY-16",
+      "name": "上汤娃娃菜",
+      "canteen": "雅苑",
+      "window": "二楼素菜窗口",
+      "price": 3.5,
+      "kind": "素",
+      "kcal": 110,
+      "protein": 4.0,
+      "veg": 190,
+      "spicy": 0,
+      "main": "娃娃菜",
+      "allergens": []
+    },
+    {
+      "id": "YY-17",
+      "name": "醋溜土豆丝",
+      "canteen": "雅苑",
+      "window": "二楼素菜窗口",
+      "price": 2.5,
+      "kind": "素",
+      "kcal": 150,
+      "protein": 3.0,
+      "veg": 140,
+      "spicy": 1,
+      "main": "土豆",
+      "allergens": []
+    },
+    {
+      "id": "YY-18",
+      "name": "清炒油麦菜",
+      "canteen": "雅苑",
+      "window": "二楼素菜窗口",
+      "price": 3.0,
+      "kind": "素",
+      "kcal": 85,
+      "protein": 3.5,
+      "veg": 200,
+      "spicy": 0,
+      "main": "油麦菜",
+      "allergens": []
+    },
+    {
+      "id": "YY-19",
+      "name": "香菇青菜",
+      "canteen": "雅苑",
+      "window": "二楼素菜窗口",
+      "price": 3.5,
+      "kind": "素",
+      "kcal": 95,
+      "protein": 4.5,
+      "veg": 180,
+      "spicy": 0,
+      "main": "青菜",
+      "allergens": []
+    },
+    {
+      "id": "YY-20",
+      "name": "麻辣豆腐",
+      "canteen": "雅苑",
+      "window": "二楼素菜窗口",
+      "price": 3.0,
+      "kind": "素",
+      "kcal": 190,
+      "protein": 11.0,
+      "veg": 40,
+      "spicy": 2,
+      "main": "豆腐",
+      "allergens": [
+        "大豆"
+      ]
+    },
+    {
+      "id": "YY-21",
+      "name": "清炒山药",
+      "canteen": "雅苑",
+      "window": "二楼素菜窗口",
+      "price": 4.0,
+      "kind": "素",
+      "kcal": 140,
+      "protein": 3.0,
+      "veg": 120,
+      "spicy": 0,
+      "main": "山药",
+      "allergens": []
+    },
+    {
+      "id": "YY-22",
+      "name": "番茄蛋汤",
+      "canteen": "雅苑",
+      "window": "一楼汤粥窗口",
+      "price": 1.5,
+      "kind": "汤",
+      "kcal": 65,
+      "protein": 3.5,
+      "veg": 25,
+      "spicy": 0,
+      "main": "番茄",
+      "allergens": [
+        "鸡蛋"
+      ]
+    },
+    {
+      "id": "YY-23",
+      "name": "白菜豆腐汤",
+      "canteen": "雅苑",
+      "window": "一楼汤粥窗口",
+      "price": 2.0,
+      "kind": "汤",
+      "kcal": 70,
+      "protein": 5.0,
+      "veg": 70,
+      "spicy": 0,
+      "main": "豆腐",
+      "allergens": [
+        "大豆"
+      ]
+    },
+    {
+      "id": "YY-24",
+      "name": "玉米浓汤",
+      "canteen": "雅苑",
+      "window": "一楼汤粥窗口",
+      "price": 2.5,
+      "kind": "汤",
+      "kcal": 140,
+      "protein": 3.0,
+      "veg": 40,
+      "spicy": 0,
+      "main": "玉米",
+      "allergens": []
+    },
+    {
+      "id": "YY-25",
+      "name": "麻辣烫",
+      "canteen": "雅苑",
+      "window": "二楼小吃窗口",
+      "price": 13.0,
+      "kind": "半荤",
+      "kcal": 680,
+      "protein": 19.0,
+      "veg": 220,
+      "spicy": 2,
+      "main": "混合",
+      "allergens": [
+        "大豆"
+      ]
+    },
+    {
+      "id": "YY-26",
+      "name": "罗宋汤",
+      "canteen": "雅苑",
+      "window": "一楼汤粥窗口",
+      "price": 3.0,
+      "kind": "汤",
+      "kcal": 120,
+      "protein": 6.0,
+      "veg": 80,
+      "spicy": 0,
+      "main": "牛肉",
+      "allergens": [
+        "牛肉"
+      ]
+    },
+    {
+      "id": "HY-01",
+      "name": "米饭",
+      "canteen": "湖苑",
+      "window": "一楼主食窗口",
+      "price": 0.5,
+      "kind": "主食",
+      "kcal": 180,
+      "protein": 3.5,
+      "veg": 0,
+      "spicy": 0,
+      "main": "大米",
+      "allergens": []
+    },
+    {
+      "id": "HY-02",
+      "name": "南瓜发糕",
+      "canteen": "湖苑",
+      "window": "一楼主食窗口",
+      "price": 1.5,
+      "kind": "主食",
+      "kcal": 210,
+      "protein": 4.0,
+      "veg": 20,
+      "spicy": 0,
+      "main": "南瓜",
+      "allergens": [
+        "小麦"
+      ]
+    },
+    {
+      "id": "HY-03",
+      "name": "牛肉米线",
+      "canteen": "湖苑",
+      "window": "一楼面食窗口",
+      "price": 8.0,
+      "kind": "主食",
+      "kcal": 540,
+      "protein": 23.0,
+      "veg": 40,
+      "spicy": 1,
+      "main": "牛肉",
+      "allergens": [
+        "牛肉"
+      ]
+    },
+    {
+      "id": "HY-04",
+      "name": "葱油拌面",
+      "canteen": "湖苑",
+      "window": "一楼面食窗口",
+      "price": 6.0,
+      "kind": "主食",
+      "kcal": 500,
+      "protein": 14.0,
+      "veg": 20,
+      "spicy": 0,
+      "main": "小麦",
+      "allergens": [
+        "小麦"
+      ]
+    },
+    {
+      "id": "HY-05",
+      "name": "小笼包",
+      "canteen": "湖苑",
+      "window": "一楼主食窗口",
+      "price": 4.0,
+      "kind": "主食",
+      "kcal": 320,
+      "protein": 12.0,
+      "veg": 10,
+      "spicy": 0,
+      "main": "猪肉",
+      "allergens": [
+        "小麦"
+      ]
+    },
+    {
+      "id": "HY-06",
+      "name": "红烧排骨",
+      "canteen": "湖苑",
+      "window": "二楼家常菜",
+      "price": 8.0,
+      "kind": "荤",
+      "kcal": 400,
+      "protein": 23.0,
+      "veg": 20,
+      "spicy": 0,
+      "main": "排骨",
+      "allergens": []
+    },
+    {
+      "id": "HY-07",
+      "name": "香辣鸡腿",
+      "canteen": "湖苑",
+      "window": "二楼家常菜",
+      "price": 7.0,
+      "kind": "荤",
+      "kcal": 390,
+      "protein": 25.0,
+      "veg": 10,
+      "spicy": 3,
+      "main": "鸡肉",
+      "allergens": []
+    },
+    {
+      "id": "HY-08",
+      "name": "清炖羊肉",
+      "canteen": "湖苑",
+      "window": "二楼家常菜",
+      "price": 9.0,
+      "kind": "荤",
+      "kcal": 330,
+      "protein": 27.0,
+      "veg": 40,
+      "spicy": 0,
+      "main": "羊肉",
+      "allergens": [
+        "羊肉"
+      ]
+    },
+    {
+      "id": "HY-09",
+      "name": "糖醋鱼块",
+      "canteen": "湖苑",
+      "window": "二楼家常菜",
+      "price": 7.5,
+      "kind": "荤",
+      "kcal": 350,
+      "protein": 20.0,
+      "veg": 20,
+      "spicy": 0,
+      "main": "鱼",
+      "allergens": [
+        "鱼"
+      ]
+    },
+    {
+      "id": "HY-10",
+      "name": "回锅肉",
+      "canteen": "湖苑",
+      "window": "二楼家常菜",
+      "price": 7.0,
+      "kind": "荤",
+      "kcal": 430,
+      "protein": 17.0,
+      "veg": 60,
+      "spicy": 2,
+      "main": "猪肉",
+      "allergens": []
+    },
+    {
+      "id": "HY-11",
+      "name": "酱爆鸡丁",
+      "canteen": "湖苑",
+      "window": "二楼家常菜",
+      "price": 6.0,
+      "kind": "半荤",
+      "kcal": 310,
+      "protein": 20.0,
+      "veg": 50,
+      "spicy": 1,
+      "main": "鸡肉",
+      "allergens": []
+    },
+    {
+      "id": "HY-12",
+      "name": "韭菜炒蛋",
+      "canteen": "湖苑",
+      "window": "二楼家常菜",
+      "price": 4.5,
+      "kind": "半荤",
+      "kcal": 210,
+      "protein": 13.0,
+      "veg": 70,
+      "spicy": 0,
+      "main": "鸡蛋",
+      "allergens": [
+        "鸡蛋"
+      ]
+    },
+    {
+      "id": "HY-13",
+      "name": "芹菜肉丝",
+      "canteen": "湖苑",
+      "window": "二楼家常菜",
+      "price": 5.0,
+      "kind": "半荤",
+      "kcal": 240,
+      "protein": 15.0,
+      "veg": 90,
+      "spicy": 0,
+      "main": "猪肉",
+      "allergens": []
+    },
+    {
+      "id": "HY-14",
+      "name": "木耳肉片",
+      "canteen": "湖苑",
+      "window": "二楼家常菜",
+      "price": 5.5,
+      "kind": "半荤",
+      "kcal": 250,
+      "protein": 16.0,
+      "veg": 70,
+      "spicy": 0,
+      "main": "猪肉",
+      "allergens": []
+    },
+    {
+      "id": "HY-15",
+      "name": "蒜蓉菠菜",
+      "canteen": "湖苑",
+      "window": "二楼素菜窗口",
+      "price": 3.0,
+      "kind": "素",
+      "kcal": 80,
+      "protein": 3.5,
+      "veg": 190,
+      "spicy": 0,
+      "main": "菠菜",
+      "allergens": []
+    },
+    {
+      "id": "HY-16",
+      "name": "清炒莴笋",
+      "canteen": "湖苑",
+      "window": "二楼素菜窗口",
+      "price": 3.0,
+      "kind": "素",
+      "kcal": 85,
+      "protein": 2.5,
+      "veg": 180,
+      "spicy": 0,
+      "main": "莴笋",
+      "allergens": []
+    },
+    {
+      "id": "HY-17",
+      "name": "醋溜木耳",
+      "canteen": "湖苑",
+      "window": "二楼素菜窗口",
+      "price": 2.5,
+      "kind": "素",
+      "kcal": 70,
+      "protein": 2.0,
+      "veg": 120,
+      "spicy": 0,
+      "main": "木耳",
+      "allergens": []
+    },
+    {
+      "id": "HY-18",
+      "name": "干锅花菜",
+      "canteen": "湖苑",
+      "window": "二楼素菜窗口",
+      "price": 3.5,
+      "kind": "素",
+      "kcal": 170,
+      "protein": 5.0,
+      "veg": 160,
+      "spicy": 2,
+      "main": "花菜",
+      "allergens": []
+    },
+    {
+      "id": "HY-19",
+      "name": "白灼菜心",
+      "canteen": "湖苑",
+      "window": "二楼素菜窗口",
+      "price": 3.5,
+      "kind": "素",
+      "kcal": 75,
+      "protein": 3.0,
+      "veg": 200,
+      "spicy": 0,
+      "main": "菜心",
+      "allergens": []
+    },
+    {
+      "id": "HY-20",
+      "name": "酸菜豆腐",
+      "canteen": "湖苑",
+      "window": "二楼素菜窗口",
+      "price": 3.0,
+      "kind": "素",
+      "kcal": 160,
+      "protein": 10.0,
+      "veg": 50,
+      "spicy": 1,
+      "main": "豆腐",
+      "allergens": [
+        "大豆"
+      ]
+    },
+    {
+      "id": "HY-21",
+      "name": "海带丝",
+      "canteen": "湖苑",
+      "window": "二楼素菜窗口",
+      "price": 2.0,
+      "kind": "素",
+      "kcal": 55,
+      "protein": 1.5,
+      "veg": 130,
+      "spicy": 0,
+      "main": "海带",
+      "allergens": []
+    },
+    {
+      "id": "HY-22",
+      "name": "冬瓜汤",
+      "canteen": "湖苑",
+      "window": "一楼汤粥窗口",
+      "price": 1.5,
+      "kind": "汤",
+      "kcal": 45,
+      "protein": 1.5,
+      "veg": 60,
+      "spicy": 0,
+      "main": "冬瓜",
+      "allergens": []
+    },
+    {
+      "id": "HY-23",
+      "name": "西红柿鸡蛋汤",
+      "canteen": "湖苑",
+      "window": "一楼汤粥窗口",
+      "price": 1.5,
+      "kind": "汤",
+      "kcal": 65,
+      "protein": 3.5,
+      "veg": 25,
+      "spicy": 0,
+      "main": "番茄",
+      "allergens": [
+        "鸡蛋"
+      ]
+    },
+    {
+      "id": "HY-24",
+      "name": "麻辣烫",
+      "canteen": "湖苑",
+      "window": "一楼小吃窗口",
+      "price": 12.5,
+      "kind": "半荤",
+      "kcal": 630,
+      "protein": 17.0,
+      "veg": 210,
+      "spicy": 2,
+      "main": "混合",
+      "allergens": [
+        "大豆"
+      ]
+    },
+    {
+      "id": "HY-25",
+      "name": "老鸭汤",
+      "canteen": "湖苑",
+      "window": "一楼汤粥窗口",
+      "price": 4.0,
+      "kind": "汤",
+      "kcal": 150,
+      "protein": 10.0,
+      "veg": 40,
+      "spicy": 0,
+      "main": "鸭肉",
+      "allergens": []
+    },
+    {
+      "id": "NY-28",
+      "name": "水煮蛋",
+      "canteen": "楠苑",
+      "window": "一楼早餐窗口",
+      "price": 1.5,
+      "kind": "半荤",
+      "kcal": 75,
+      "protein": 6.5,
+      "veg": 0,
+      "spicy": 0,
+      "main": "鸡蛋",
+      "allergens": [
+        "鸡蛋"
+      ]
+    },
+    {
+      "id": "NY-29",
+      "name": "无糖豆浆",
+      "canteen": "楠苑",
+      "window": "一楼早餐窗口",
+      "price": 1.5,
+      "kind": "素",
+      "kcal": 90,
+      "protein": 6.0,
+      "veg": 0,
+      "spicy": 0,
+      "main": "大豆",
+      "allergens": [
+        "大豆"
+      ]
+    },
+    {
+      "id": "NY-30",
+      "name": "小米粥",
+      "canteen": "楠苑",
+      "window": "一楼早餐窗口",
+      "price": 1.0,
+      "kind": "主食",
+      "kcal": 90,
+      "protein": 3.0,
+      "veg": 0,
+      "spicy": 0,
+      "main": "小米",
+      "allergens": []
+    },
+    {
+      "id": "YY-27",
+      "name": "水煮蛋",
+      "canteen": "雅苑",
+      "window": "一楼早餐窗口",
+      "price": 1.5,
+      "kind": "半荤",
+      "kcal": 75,
+      "protein": 6.5,
+      "veg": 0,
+      "spicy": 0,
+      "main": "鸡蛋",
+      "allergens": [
+        "鸡蛋"
+      ]
+    },
+    {
+      "id": "YY-28",
+      "name": "无糖豆浆",
+      "canteen": "雅苑",
+      "window": "一楼早餐窗口",
+      "price": 1.5,
+      "kind": "素",
+      "kcal": 90,
+      "protein": 6.0,
+      "veg": 0,
+      "spicy": 0,
+      "main": "大豆",
+      "allergens": [
+        "大豆"
+      ]
+    },
+    {
+      "id": "HY-26",
+      "name": "水煮蛋",
+      "canteen": "湖苑",
+      "window": "一楼早餐窗口",
+      "price": 1.5,
+      "kind": "半荤",
+      "kcal": 75,
+      "protein": 6.5,
+      "veg": 0,
+      "spicy": 0,
+      "main": "鸡蛋",
+      "allergens": [
+        "鸡蛋"
+      ]
+    },
+    {
+      "id": "HY-27",
+      "name": "无糖豆浆",
+      "canteen": "湖苑",
+      "window": "一楼早餐窗口",
+      "price": 1.5,
+      "kind": "素",
+      "kcal": 90,
+      "protein": 6.0,
+      "veg": 0,
+      "spicy": 0,
+      "main": "大豆",
+      "allergens": [
+        "大豆"
+      ]
+    }
+  ]
+}

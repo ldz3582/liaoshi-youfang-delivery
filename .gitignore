@@ -1,0 +1,14 @@
+.DS_Store
+~$*
+*.tmp
+
+# 运行时产物
+04_Demo/data/app.db
+04_Demo/data/app.db-shm
+04_Demo/data/app.db-wal
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+.chrome-profile/
+*.log

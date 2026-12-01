@@ -1,0 +1,849 @@
+{
+  "meta": {
+    "source": "依据《美国运动医学会（ACSM）运动测试与运动处方指南》与《中国居民膳食指南（2022）》整理的教学用动作库",
+    "disclaimer": "动作要点为通用教学提示，存在伤病或慢性病请先咨询校医院；训练中出现疼痛立即停止。",
+    "version": "1.0"
+  },
+  "exercises": [
+    {
+      "id": "pushup",
+      "name": "俯卧撑",
+      "part": "胸",
+      "equip": "徒手",
+      "level": 1,
+      "mode": "reps",
+      "met": 6.0,
+      "impact": "low",
+      "cues": [
+        "双手略宽于肩，身体成一条直线",
+        "屈肘下沉至胸部接近地面",
+        "推起时呼气，核心收紧不塌腰"
+      ],
+      "mistakes": [
+        "塌腰翘臀",
+        "手肘完全外展成 90°"
+      ],
+      "alt": "跪姿俯卧撑",
+      "unit": "reps"
+    },
+    {
+      "id": "knee_pushup",
+      "name": "跪姿俯卧撑",
+      "part": "胸",
+      "equip": "徒手",
+      "level": 1,
+      "mode": "reps",
+      "met": 4.5,
+      "impact": "low",
+      "cues": [
+        "膝盖着地，小腿抬起",
+        "身体从头到膝成直线",
+        "下沉到胸口离地一拳"
+      ],
+      "mistakes": [
+        "只动手臂不收腹",
+        "脖子前伸"
+      ],
+      "alt": "上斜俯卧撑",
+      "unit": "reps"
+    },
+    {
+      "id": "incline_pushup",
+      "name": "上斜俯卧撑",
+      "part": "胸",
+      "equip": "徒手",
+      "level": 2,
+      "mode": "reps",
+      "met": 5.0,
+      "impact": "low",
+      "cues": [
+        "双手撑在桌沿或台阶上",
+        "身体保持直线，胸口靠近支撑面",
+        "推起时肩胛骨稳定"
+      ],
+      "mistakes": [
+        "支撑面太高导致动作幅度过小",
+        "耸肩"
+      ],
+      "alt": "俯卧撑",
+      "unit": "reps"
+    },
+    {
+      "id": "db_bench",
+      "name": "哑铃卧推",
+      "part": "胸",
+      "equip": "哑铃",
+      "level": 2,
+      "mode": "reps",
+      "met": 6.0,
+      "impact": "low",
+      "cues": [
+        "肩胛骨后缩下沉贴凳",
+        "哑铃下放到胸部两侧",
+        "推起时不要锁死肘关节"
+      ],
+      "mistakes": [
+        "哑铃下放过深拉伤肩",
+        "腰部过度反弓"
+      ],
+      "alt": "俯卧撑",
+      "unit": "reps"
+    },
+    {
+      "id": "db_fly",
+      "name": "哑铃飞鸟",
+      "part": "胸",
+      "equip": "哑铃",
+      "level": 2,
+      "mode": "reps",
+      "met": 5.0,
+      "impact": "low",
+      "cues": [
+        "肘部微屈固定角度",
+        "以肩为轴画弧下放",
+        "感受胸部拉伸后夹胸还原"
+      ],
+      "mistakes": [
+        "重量过大变成推举",
+        "下放过低"
+      ],
+      "alt": "俯卧撑",
+      "unit": "reps"
+    },
+    {
+      "id": "band_row",
+      "name": "弹力带划船",
+      "part": "背",
+      "equip": "弹力带",
+      "level": 1,
+      "mode": "reps",
+      "met": 5.0,
+      "impact": "low",
+      "cues": [
+        "弹力带固定在与胸同高",
+        "肩胛骨后缩带动手肘后拉",
+        "还原时控制速度"
+      ],
+      "mistakes": [
+        "耸肩代偿",
+        "身体后仰借力"
+      ],
+      "alt": "哑铃单臂划船",
+      "unit": "reps"
+    },
+    {
+      "id": "db_row",
+      "name": "哑铃单臂划船",
+      "part": "背",
+      "equip": "哑铃",
+      "level": 2,
+      "mode": "reps",
+      "met": 5.5,
+      "impact": "low",
+      "cues": [
+        "一手一膝支撑在凳上",
+        "背部平直，哑铃拉向髋部",
+        "顶峰收缩 1 秒"
+      ],
+      "mistakes": [
+        "弓背",
+        "用手臂发力而非背部"
+      ],
+      "alt": "弹力带划船",
+      "unit": "reps"
+    },
+    {
+      "id": "pullup",
+      "name": "引体向上",
+      "part": "背",
+      "equip": "器械",
+      "level": 3,
+      "mode": "reps",
+      "met": 8.0,
+      "impact": "low",
+      "cues": [
+        "正握略宽于肩",
+        "先下沉肩胛再屈肘上拉",
+        "下巴过杠后缓慢下放"
+      ],
+      "mistakes": [
+        "摆动借力",
+        "半程动作"
+      ],
+      "alt": "高位下拉",
+      "unit": "reps"
+    },
+    {
+      "id": "lat_pulldown",
+      "name": "高位下拉",
+      "part": "背",
+      "equip": "器械",
+      "level": 2,
+      "mode": "reps",
+      "met": 5.0,
+      "impact": "low",
+      "cues": [
+        "握距略宽于肩",
+        "拉至锁骨上方，肘部向下",
+        "还原时控制，不要突然放回"
+      ],
+      "mistakes": [
+        "身体大幅后仰",
+        "拉到颈后"
+      ],
+      "alt": "弹力带划船",
+      "unit": "reps"
+    },
+    {
+      "id": "y_raise",
+      "name": "俯身 Y 字伸展",
+      "part": "背",
+      "equip": "徒手",
+      "level": 1,
+      "mode": "reps",
+      "met": 3.5,
+      "impact": "low",
+      "cues": [
+        "俯身约 45°，拇指朝上",
+        "双臂向斜前方举起成 Y 字",
+        "感受肩胛骨周围发力"
+      ],
+      "mistakes": [
+        "耸肩",
+        "腰部代偿"
+      ],
+      "alt": "面拉",
+      "unit": "reps"
+    },
+    {
+      "id": "squat",
+      "name": "徒手深蹲",
+      "part": "腿",
+      "equip": "徒手",
+      "level": 1,
+      "mode": "reps",
+      "met": 5.0,
+      "impact": "low",
+      "cues": [
+        "脚与肩同宽，脚尖略外展",
+        "屈髋屈膝下蹲，膝盖对准脚尖",
+        "大腿接近平行地面后起身"
+      ],
+      "mistakes": [
+        "膝盖内扣",
+        "含胸弓背"
+      ],
+      "alt": "箱式深蹲",
+      "unit": "reps"
+    },
+    {
+      "id": "lunge",
+      "name": "箭步蹲",
+      "part": "腿",
+      "equip": "徒手",
+      "level": 2,
+      "mode": "reps",
+      "met": 5.5,
+      "impact": "low",
+      "cues": [
+        "向前迈一步，前后膝都约 90°",
+        "前膝不超过脚尖过多",
+        "蹬地回到站姿换腿"
+      ],
+      "mistakes": [
+        "步幅过小",
+        "身体左右晃"
+      ],
+      "alt": "保加利亚分腿蹲",
+      "unit": "reps"
+    },
+    {
+      "id": "bulgarian",
+      "name": "保加利亚分腿蹲",
+      "part": "腿",
+      "equip": "徒手",
+      "level": 3,
+      "mode": "reps",
+      "met": 6.0,
+      "impact": "low",
+      "cues": [
+        "后脚搭在椅面上",
+        "重心放在前腿，垂直下蹲",
+        "起身时前腿发力"
+      ],
+      "mistakes": [
+        "前脚离凳太近",
+        "重心前倾"
+      ],
+      "alt": "箭步蹲",
+      "unit": "reps"
+    },
+    {
+      "id": "glute_bridge",
+      "name": "臀桥",
+      "part": "臀",
+      "equip": "徒手",
+      "level": 1,
+      "mode": "reps",
+      "met": 4.0,
+      "impact": "low",
+      "cues": [
+        "仰卧屈膝，脚跟靠近臀部",
+        "臀部发力顶起至肩髋膝成直线",
+        "顶峰夹紧 1 秒"
+      ],
+      "mistakes": [
+        "用腰发力",
+        "顶得过高"
+      ],
+      "alt": "单腿臀桥",
+      "unit": "reps"
+    },
+    {
+      "id": "single_bridge",
+      "name": "单腿臀桥",
+      "part": "臀",
+      "equip": "徒手",
+      "level": 2,
+      "mode": "reps",
+      "met": 4.5,
+      "impact": "low",
+      "cues": [
+        "一条腿伸直抬起",
+        "另一条腿脚跟蹬地顶髋",
+        "保持骨盆水平"
+      ],
+      "mistakes": [
+        "骨盆旋转",
+        "腰部代偿"
+      ],
+      "alt": "臀桥",
+      "unit": "reps"
+    },
+    {
+      "id": "wall_sit",
+      "name": "靠墙静蹲",
+      "part": "腿",
+      "equip": "徒手",
+      "level": 1,
+      "mode": "time",
+      "met": 4.0,
+      "impact": "low",
+      "cues": [
+        "背贴墙，大腿与地面平行",
+        "膝盖在脚踝正上方",
+        "均匀呼吸，不憋气"
+      ],
+      "mistakes": [
+        "膝盖超过脚尖太多",
+        "蹲得过浅"
+      ],
+      "alt": "徒手深蹲",
+      "unit": "sec"
+    },
+    {
+      "id": "db_deadlift",
+      "name": "哑铃硬拉",
+      "part": "腿",
+      "equip": "哑铃",
+      "level": 2,
+      "mode": "reps",
+      "met": 6.0,
+      "impact": "low",
+      "cues": [
+        "双脚与髋同宽，哑铃贴近小腿",
+        "屈髋主导，背部平直",
+        "起身时臀部发力站直"
+      ],
+      "mistakes": [
+        "弓背",
+        "用腰硬拽"
+      ],
+      "alt": "臀桥",
+      "unit": "reps"
+    },
+    {
+      "id": "calf_raise",
+      "name": "提踵",
+      "part": "腿",
+      "equip": "徒手",
+      "level": 1,
+      "mode": "reps",
+      "met": 3.5,
+      "impact": "low",
+      "cues": [
+        "前脚掌踩在台阶边缘",
+        "脚跟尽量下沉再抬起",
+        "顶峰停 1 秒"
+      ],
+      "mistakes": [
+        "弹震借力",
+        "幅度过小"
+      ],
+      "alt": "快走",
+      "unit": "reps"
+    },
+    {
+      "id": "db_press",
+      "name": "哑铃推举",
+      "part": "肩",
+      "equip": "哑铃",
+      "level": 2,
+      "mode": "reps",
+      "met": 5.5,
+      "impact": "low",
+      "cues": [
+        "坐姿或站姿，核心收紧",
+        "哑铃从耳侧向上推起",
+        "下放到肘部约 90°"
+      ],
+      "mistakes": [
+        "腰部反弓",
+        "耸肩"
+      ],
+      "alt": "侧平举",
+      "unit": "reps"
+    },
+    {
+      "id": "lateral_raise",
+      "name": "侧平举",
+      "part": "肩",
+      "equip": "哑铃",
+      "level": 2,
+      "mode": "reps",
+      "met": 4.5,
+      "impact": "low",
+      "cues": [
+        "手肘微屈，向侧上方抬起",
+        "抬到与肩同高即可",
+        "下放时控制"
+      ],
+      "mistakes": [
+        "耸肩",
+        "用惯性甩起"
+      ],
+      "alt": "面拉",
+      "unit": "reps"
+    },
+    {
+      "id": "face_pull",
+      "name": "弹力带面拉",
+      "part": "肩",
+      "equip": "弹力带",
+      "level": 2,
+      "mode": "reps",
+      "met": 4.5,
+      "impact": "low",
+      "cues": [
+        "弹力带固定在与脸同高",
+        "双手拉向面部，肘部外展",
+        "肩胛骨后缩"
+      ],
+      "mistakes": [
+        "身体后仰",
+        "拉得太低"
+      ],
+      "alt": "俯身 Y 字伸展",
+      "unit": "reps"
+    },
+    {
+      "id": "plank",
+      "name": "平板支撑",
+      "part": "核心",
+      "equip": "徒手",
+      "level": 1,
+      "mode": "time",
+      "met": 4.0,
+      "impact": "low",
+      "cues": [
+        "肘部在肩正下方",
+        "头、肩、髋、踝成直线",
+        "收紧腹部与臀部，均匀呼吸"
+      ],
+      "mistakes": [
+        "塌腰",
+        "撅臀"
+      ],
+      "alt": "死虫式",
+      "unit": "sec"
+    },
+    {
+      "id": "deadbug",
+      "name": "死虫式",
+      "part": "核心",
+      "equip": "徒手",
+      "level": 1,
+      "mode": "reps",
+      "met": 3.5,
+      "impact": "low",
+      "cues": [
+        "仰卧，四肢抬起",
+        "对侧手脚缓慢伸直",
+        "腰部始终贴地"
+      ],
+      "mistakes": [
+        "腰部离地",
+        "动作过快"
+      ],
+      "alt": "平板支撑",
+      "unit": "reps"
+    },
+    {
+      "id": "russian_twist",
+      "name": "俄罗斯转体",
+      "part": "核心",
+      "equip": "徒手",
+      "level": 2,
+      "mode": "reps",
+      "met": 4.5,
+      "impact": "low",
+      "cues": [
+        "坐姿屈膝，上身后倾约 45°",
+        "双手交握左右转体",
+        "转体时呼气"
+      ],
+      "mistakes": [
+        "弓背",
+        "只动手臂不转躯干"
+      ],
+      "alt": "侧平板",
+      "unit": "reps"
+    },
+    {
+      "id": "crunch",
+      "name": "卷腹",
+      "part": "核心",
+      "equip": "徒手",
+      "level": 1,
+      "mode": "reps",
+      "met": 4.0,
+      "impact": "low",
+      "cues": [
+        "仰卧屈膝，下背贴地",
+        "腹部发力卷起肩胛骨",
+        "下放时不要完全放松"
+      ],
+      "mistakes": [
+        "用手拉脖子",
+        "幅度过大"
+      ],
+      "alt": "死虫式",
+      "unit": "reps"
+    },
+    {
+      "id": "side_plank",
+      "name": "侧平板",
+      "part": "核心",
+      "equip": "徒手",
+      "level": 2,
+      "mode": "time",
+      "met": 4.0,
+      "impact": "low",
+      "cues": [
+        "侧卧，肘部在肩正下方",
+        "髋部抬起成直线",
+        "两侧各做一组"
+      ],
+      "mistakes": [
+        "髋部下沉",
+        "身体前后倾"
+      ],
+      "alt": "平板支撑",
+      "unit": "sec"
+    },
+    {
+      "id": "walk",
+      "name": "快走",
+      "part": "有氧",
+      "equip": "无",
+      "level": 1,
+      "mode": "time",
+      "met": 4.3,
+      "impact": "low",
+      "cues": [
+        "步频加快，手臂自然摆动",
+        "心率保持在最大心率的 55%–70%",
+        "全程能说短句但不唱歌"
+      ],
+      "mistakes": [
+        "速度过慢",
+        "驼背看手机"
+      ],
+      "alt": "椭圆机",
+      "unit": "min"
+    },
+    {
+      "id": "jog",
+      "name": "慢跑",
+      "part": "有氧",
+      "equip": "无",
+      "level": 2,
+      "mode": "time",
+      "met": 7.0,
+      "impact": "high",
+      "cues": [
+        "前脚掌或全脚掌着地",
+        "步幅小而步频快",
+        "呼吸节奏 3 步一吸 2 步一呼"
+      ],
+      "mistakes": [
+        "跨大步",
+        "后跟着地过重"
+      ],
+      "alt": "快走",
+      "unit": "min"
+    },
+    {
+      "id": "rope",
+      "name": "跳绳",
+      "part": "有氧",
+      "equip": "无",
+      "level": 2,
+      "mode": "time",
+      "met": 10.0,
+      "impact": "high",
+      "cues": [
+        "手腕摇绳，跳起 2–3 cm",
+        "膝盖微屈缓冲",
+        "分组进行，组间休息 30 秒"
+      ],
+      "mistakes": [
+        "跳得过高",
+        "全脚掌重砸地面"
+      ],
+      "alt": "原地高抬腿",
+      "unit": "min"
+    },
+    {
+      "id": "bike",
+      "name": "动感单车",
+      "part": "有氧",
+      "equip": "器械",
+      "level": 2,
+      "mode": "time",
+      "met": 7.5,
+      "impact": "low",
+      "cues": [
+        "座椅高度与髋同高",
+        "踩踏时膝盖对准脚尖",
+        "阻力以能稳定踩踏为准"
+      ],
+      "mistakes": [
+        "座椅过低伤膝",
+        "全程站立骑"
+      ],
+      "alt": "椭圆机",
+      "unit": "min"
+    },
+    {
+      "id": "elliptical",
+      "name": "椭圆机",
+      "part": "有氧",
+      "equip": "器械",
+      "level": 1,
+      "mode": "time",
+      "met": 5.5,
+      "impact": "low",
+      "cues": [
+        "全脚掌踩实踏板",
+        "手臂同步推拉",
+        "保持躯干稳定"
+      ],
+      "mistakes": [
+        "只靠惯性",
+        "身体左右晃"
+      ],
+      "alt": "快走",
+      "unit": "min"
+    },
+    {
+      "id": "stairs",
+      "name": "爬楼梯",
+      "part": "有氧",
+      "equip": "无",
+      "level": 2,
+      "mode": "time",
+      "met": 8.0,
+      "impact": "low",
+      "cues": [
+        "全脚掌踩台阶",
+        "下楼坐电梯保护膝盖",
+        "心率控制在 70% 左右"
+      ],
+      "mistakes": [
+        "一步两级冲太快",
+        "下楼也跑"
+      ],
+      "alt": "椭圆机",
+      "unit": "min"
+    },
+    {
+      "id": "jumping_jack",
+      "name": "开合跳",
+      "part": "有氧",
+      "equip": "无",
+      "level": 1,
+      "mode": "time",
+      "met": 8.0,
+      "impact": "high",
+      "cues": [
+        "跳起时双脚分开、双手上举",
+        "落地屈膝缓冲",
+        "保持均匀呼吸"
+      ],
+      "mistakes": [
+        "落地膝盖内扣",
+        "动作幅度越来越小"
+      ],
+      "alt": "原地踏步",
+      "unit": "reps"
+    },
+    {
+      "id": "burpee",
+      "name": "波比跳",
+      "part": "全身",
+      "equip": "无",
+      "level": 3,
+      "mode": "reps",
+      "met": 10.0,
+      "impact": "high",
+      "cues": [
+        "下蹲撑地 → 后跳成平板 → 收腿 → 起跳",
+        "全程核心收紧",
+        "新手可去掉起跳"
+      ],
+      "mistakes": [
+        "塌腰",
+        "落地不缓冲"
+      ],
+      "alt": "开合跳",
+      "unit": "reps"
+    },
+    {
+      "id": "stretch",
+      "name": "全身拉伸",
+      "part": "灵活",
+      "equip": "无",
+      "level": 1,
+      "mode": "time",
+      "met": 2.3,
+      "impact": "low",
+      "cues": [
+        "每个部位保持 20–30 秒",
+        "拉伸到有牵拉感即可，不疼",
+        "呼吸放松，不弹震"
+      ],
+      "mistakes": [
+        "憋气",
+        "弹震拉伸"
+      ],
+      "alt": "猫牛式",
+      "unit": "min"
+    },
+    {
+      "id": "cat_cow",
+      "name": "猫牛式",
+      "part": "灵活",
+      "equip": "无",
+      "level": 1,
+      "mode": "reps",
+      "met": 2.0,
+      "impact": "low",
+      "cues": [
+        "四点支撑，手在肩下膝在髋下",
+        "吸气塌腰抬头，呼气拱背低头",
+        "缓慢连贯"
+      ],
+      "mistakes": [
+        "动作过快",
+        "手肘超伸"
+      ],
+      "alt": "全身拉伸",
+      "unit": "reps"
+    },
+    {
+      "id": "hip_flexor",
+      "name": "髋屈肌拉伸",
+      "part": "灵活",
+      "equip": "无",
+      "level": 1,
+      "mode": "time",
+      "met": 2.0,
+      "impact": "low",
+      "cues": [
+        "单膝跪地，另一脚在前",
+        "骨盆后倾，身体前移",
+        "感受髋前侧牵拉"
+      ],
+      "mistakes": [
+        "腰部代偿",
+        "前膝超过脚尖过多"
+      ],
+      "alt": "全身拉伸",
+      "unit": "sec"
+    },
+    {
+      "id": "foam_roll",
+      "name": "泡沫轴放松",
+      "part": "灵活",
+      "equip": "器械",
+      "level": 1,
+      "mode": "time",
+      "met": 2.5,
+      "impact": "low",
+      "cues": [
+        "每个部位缓慢滚动 30–60 秒",
+        "遇到痛点停留 20 秒",
+        "避开关节与脊柱"
+      ],
+      "mistakes": [
+        "滚太快",
+        "直接压腰椎"
+      ],
+      "alt": "全身拉伸",
+      "unit": "min"
+    },
+    {
+      "id": "badminton",
+      "name": "羽毛球",
+      "part": "有氧",
+      "equip": "无",
+      "level": 2,
+      "mode": "time",
+      "met": 7.0,
+      "impact": "high",
+      "cues": [
+        "先活动脚踝膝盖再上场",
+        "多拍相持比猛杀更练心肺",
+        "每 15 分钟补水"
+      ],
+      "mistakes": [
+        "不热身直接打",
+        "疲劳后动作变形仍硬撑"
+      ],
+      "alt": "快走",
+      "unit": "min"
+    },
+    {
+      "id": "basketball",
+      "name": "篮球",
+      "part": "有氧",
+      "equip": "无",
+      "level": 3,
+      "mode": "time",
+      "met": 8.0,
+      "impact": "high",
+      "cues": [
+        "充分热身脚踝与膝盖",
+        "变向时降低重心",
+        "控制对抗强度"
+      ],
+      "mistakes": [
+        "疲劳时继续急停变向",
+        "穿不合脚的鞋"
+      ],
+      "alt": "羽毛球",
+      "unit": "min"
+    }
+  ]
+}

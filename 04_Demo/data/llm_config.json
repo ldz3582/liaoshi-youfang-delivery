@@ -1,0 +1,10 @@
+{
+  "enabled": true,
+  "preset": "deepseek",
+  "base_url": "http://127.0.0.1:8899/v1",
+  "api_key": "",
+  "model": "mock",
+  "temperature": 0.4,
+  "max_tokens": 700,
+  "timeout": 40
+}

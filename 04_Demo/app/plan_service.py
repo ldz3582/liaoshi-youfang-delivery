@@ -1,0 +1,269 @@
+# -*- coding: utf-8 -*-
+"""方案服务：把体质档案翻译成约束 → 调三 Agent → 序列化三餐方案。
+
+这里刻意不绕过 Agent：每一餐都真实走「检索 → 搭配 → 评析」链路，
+并把 trace 存进方案，前端可以展开看 AI 为什么这样配。
+"""
+
+import datetime
+import uuid
+
+from engine.agents.agents import Orchestrator
+from engine.core.core import Constraints, DishKB, Plan
+
+from . import config, db, fitness
+from .constitution import taste_to_spicy
+
+GOAL_PHRASE = {"减脂": "想减脂", "增肌": "想增肌", "控糖": "要控糖", "均衡": ""}
+MEALS = ["早餐", "午餐", "晚餐"]
+BREAKFAST_BAD_MAINS = {"牛肉", "羊肉", "猪肉", "鸡肉", "鸭肉", "鱼", "虾", "排骨", "混合"}
+
+
+def load_kb(include_soldout=False):
+    kb = DishKB.load(config.DISHES_JSON)
+    if not include_soldout:
+        off = db.soldout_ids()
+        if off:
+            kept = [d for d in kb.dishes if d.id not in off]
+            kb = DishKB(kept)
+            kb.meta = getattr(kb, "meta", {}) or {}
+    return kb
+
+
+def _kb_for_meal(kb, meal, used):
+    """早餐只留主食/汤/蛋奶豆；且全天不重复已经选过的菜。"""
+    dishes = [d for d in kb.dishes if d.id not in used]
+    if meal == "早餐":
+        dishes = [d for d in dishes
+                  if not (d.kind == "荤" and d.main in BREAKFAST_BAD_MAINS)
+                  and not (d.kind == "半荤" and d.main in BREAKFAST_BAD_MAINS)]
+    sub = DishKB(dishes)
+    sub.meta = getattr(kb, "meta", {}) or {}
+    return sub
+
+
+def requirement_text(profile, meal):
+    parts = [f"{profile.get('canteen', '楠苑')}{meal}", f"预算{profile.get('budget', 12):g}元"]
+    goal = GOAL_PHRASE.get(profile.get("goal"), "")
+    if goal:
+        parts.append(goal)
+    spicy = int(profile.get("_spicy", taste_to_spicy(profile.get("taste"))))
+    if spicy == 0:
+        parts.append("不要辣")
+    elif spicy == 2:
+        parts.append("中辣封顶")
+    avoid = list(dict.fromkeys((profile.get("avoid") or []) + (profile.get("_avoid_extra") or [])))
+    if avoid:
+        parts.append("、".join(f"不吃{a}" for a in avoid))
+    return "，".join(parts)
+
+
+def _constraints_from_request(req):
+    c = Constraints(meal=req["meal"], goal=req["goal"], budget=req["budget"],
+                    canteen=req["canteen"], max_spicy=req["max_spicy"],
+                    avoid=list(req.get("avoid") or []))
+    return c
+
+
+def _dish(d):
+    return {
+        "id": d.id, "name": d.name, "canteen": d.canteen, "window": d.window,
+        "kind": d.kind, "price": d.price, "kcal": d.kcal, "protein": d.protein,
+        "veg": d.veg, "spicy": d.spicy, "fried": d.is_fried,
+        "main": d.main, "allergens": list(d.allergens),
+        "spicy_label": ["不辣", "微辣", "中辣", "重辣"][min(d.spicy, 3)],
+    }
+
+
+def _plan_payload(plan, c, orch):
+    lo, hi, p_target, v_target = c.targets()
+    checks = orch.critic.check_plan(plan, c)
+    return {
+        "dishes": [_dish(d) for d in plan.dishes],
+        "kcal": round(plan.kcal), "protein": round(plan.protein, 1),
+        "veg": round(plan.veg), "price": round(plan.price, 1),
+        "checks": checks,
+        "checks_passed": sum(1 for x in checks if x["结论"] == "达标"),
+        "checks_total": len(checks),
+        "warnings": list(plan.warnings),
+        "relaxations": list(plan.relaxations),
+        "targets": {"kcal_lo": lo, "kcal_hi": hi, "protein": p_target, "veg": v_target},
+    }
+
+
+def build_meal(kb, profile, meal):
+    text = requirement_text(profile, meal)
+    orch = Orchestrator(kb)
+    res = orch.plan_meal(text)
+    req = {"meal": meal, "goal": profile.get("goal", "均衡"),
+           "budget": float(profile.get("budget") or 12),
+           "canteen": profile.get("canteen", "楠苑"),
+           "max_spicy": taste_to_spicy(profile.get("taste")),
+           "avoid": list(profile.get("avoid") or [])}
+    if res.get("plan") is None:
+        return {
+            "available": False, "hint": res.get("hint") or "当前约束下凑不出合格方案",
+            "request": req, "text": text, "dishes": [], "trace": res.get("trace", []),
+            "alternatives": [], "option_index": 0,
+            "checks": [], "checks_passed": 0, "checks_total": 0,
+            "targets": {}, "warnings": [], "relaxations": [],
+            "kcal": 0, "protein": 0, "veg": 0, "price": 0,
+        }
+    c = res["constraints"]
+    payload = _plan_payload(res["plan"], c, orch)
+    payload.update({
+        "available": True, "hint": "", "request": req, "text": text,
+        "trace": res.get("trace", []), "option_index": 0,
+        "alternatives": [[_dish(d) for d in p.dishes] for p in res.get("alternatives", [])],
+    })
+    return payload
+
+
+def generate(user_id, profile):
+    kb = load_kb()
+    meals = {}
+    used = set()
+    for meal in MEALS:
+        # 先在全天不重复的前提下求解；无解再退回全量候选，避免为了花样牺牲营养目标
+        m = build_meal(_kb_for_meal(kb, meal, used), profile, meal)
+        if not m["available"]:
+            m = build_meal(kb, profile, meal)
+        if m["available"]:
+            used.update(d["id"] for d in m["dishes"])
+        meals[meal] = m
+
+    program = fitness.build_program(profile, float(profile.get("_weight") or 65))
+    today = datetime.date.today().isoformat()
+    plan_id = f"P{today.replace('-', '')}{user_id:04d}{uuid.uuid4().hex[:6].upper()}"
+
+    summary = []
+    for meal in MEALS:
+        m = meals[meal]
+        if m["available"]:
+            summary.append({
+                "meal": meal, "ok": True,
+                "dishes": [d["name"] for d in m["dishes"]],
+                "kcal": m["kcal"], "protein": m["protein"], "price": m["price"],
+                "checks": f"{m['checks_passed']}/{m['checks_total']}",
+            })
+        else:
+            summary.append({"meal": meal, "ok": False, "hint": m["hint"]})
+
+    plan = {
+        "id": plan_id, "user_id": user_id, "date": today,
+        "canteen": profile.get("canteen", "楠苑"), "goal": profile.get("goal", "均衡"),
+        "meals": meals, "fitness": program, "trace": summary,
+        "created_at": datetime.datetime.now().strftime("%Y-%m-%d %H:%M:%S"),
+        "profile": {k: v for k, v in profile.items() if not k.startswith("_")},
+    }
+    with db.tx() as conn:
+        conn.execute(
+            "INSERT INTO plans(id,user_id,date,canteen,goal,meals,fitness,trace,created_at)"
+            " VALUES(?,?,?,?,?,?,?,?,?)",
+            (plan_id, user_id, today, plan["canteen"], plan["goal"],
+             _dumps(meals), _dumps(program), _dumps(summary), plan["created_at"]),
+        )
+    return plan
+
+
+def _dumps(obj):
+    import json
+    return json.dumps(obj, ensure_ascii=False)
+
+
+def get_plan(plan_id, user_id=None):
+    import json
+    row = db.q1("SELECT * FROM plans WHERE id=?", (plan_id,))
+    if not row:
+        return None
+    if user_id is not None and row["user_id"] != user_id:
+        return None
+    return {
+        "id": row["id"], "user_id": row["user_id"], "date": row["date"],
+        "canteen": row["canteen"], "goal": row["goal"],
+        "meals": json.loads(row["meals"]), "fitness": json.loads(row["fitness"]),
+        "trace": json.loads(row["trace"]), "created_at": row["created_at"],
+    }
+
+
+def latest_plan(user_id):
+    import json
+    row = db.q1("SELECT * FROM plans WHERE user_id=? ORDER BY created_at DESC, rowid DESC LIMIT 1",
+                (user_id,))
+    if not row:
+        return None
+    return {
+        "id": row["id"], "user_id": row["user_id"], "date": row["date"],
+        "canteen": row["canteen"], "goal": row["goal"],
+        "meals": json.loads(row["meals"]), "fitness": json.loads(row["fitness"]),
+        "trace": json.loads(row["trace"]), "created_at": row["created_at"],
+    }
+
+
+def rotate_meal(plan_id, user_id, meal):
+    """在「主方案 + 备选」之间轮换，不改动数据库里的其它餐次。"""
+    import json
+    row = db.q1("SELECT * FROM plans WHERE id=? AND user_id=?", (plan_id, user_id))
+    if not row:
+        return None, "方案不存在"
+    meals = json.loads(row["meals"])
+    m = meals.get(meal)
+    if not m or not m.get("available"):
+        return None, "这一餐没有可轮换的方案"
+    pool = [m["dishes"]] + [alt for alt in m.get("alternatives") or []]
+    if len(pool) < 2:
+        return None, "这一餐只有一个可行方案（再换会破坏营养目标）"
+    idx = (int(m.get("option_index") or 0) + 1) % len(pool)
+    c = _constraints_from_request(m["request"])
+    plan = Plan(dishes=[_dish_to_obj(d) for d in pool[idx]]).recompute()
+    orch = Orchestrator(load_kb())
+    payload = _plan_payload(plan, c, orch)
+    payload.update({
+        "available": True, "hint": "", "request": m["request"], "text": m.get("text", ""),
+        "trace": m.get("trace", []), "alternatives": m.get("alternatives", []),
+        "option_index": idx, "warnings": list(plan.warnings),
+        "relaxations": list(plan.relaxations),
+    })
+    meals[meal] = payload
+    with db.tx() as conn:
+        conn.execute("UPDATE plans SET meals=? WHERE id=?", (_dumps(meals), plan_id))
+    return payload, ""
+
+
+def _dish_to_obj(d):
+    from engine.core.core import Dish
+    return Dish(id=d["id"], name=d["name"], canteen=d["canteen"], window=d["window"],
+                price=d["price"], kind=d["kind"], kcal=d["kcal"], protein=d["protein"],
+                veg=d["veg"], spicy=d["spicy"], main=d.get("main", ""),
+                allergens=d.get("allergens") or [])
+
+
+def update_items(plan_id, user_id, meal, dish_ids):
+    """自定义调整：保留用户选中的菜（用于「这份不要」「加一份」）。"""
+    import json
+    row = db.q1("SELECT * FROM plans WHERE id=? AND user_id=?", (plan_id, user_id))
+    if not row:
+        return None, "方案不存在"
+    meals = json.loads(row["meals"])
+    m = meals.get(meal)
+    if not m or not m.get("available"):
+        return None, "这一餐没有方案"
+    if not dish_ids:
+        return None, "至少保留一道菜"
+    kb = load_kb()
+    picked = [kb.find(i) for i in dish_ids]
+    if any(d is None for d in picked):
+        return None, "菜品不存在或已售罄"
+    c = _constraints_from_request(m["request"])
+    plan = Plan(dishes=picked).recompute()
+    orch = Orchestrator(kb)
+    payload = _plan_payload(plan, c, orch)
+    payload.update({
+        "available": True, "hint": "", "request": m["request"], "text": m.get("text", ""),
+        "trace": m.get("trace", []), "alternatives": m.get("alternatives", []),
+        "option_index": m.get("option_index", 0),
+    })
+    meals[meal] = payload
+    with db.tx() as conn:
+        conn.execute("UPDATE plans SET meals=? WHERE id=?", (_dumps(meals), plan_id))
+    return payload, ""
