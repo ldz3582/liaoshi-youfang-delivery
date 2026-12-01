@@ -10,6 +10,7 @@ import json
 import mimetypes
 import re
 import sys
+import time
 import traceback
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
@@ -36,6 +37,10 @@ class Handler(BaseHTTPRequestHandler):
 
     # ------------------------------------------------------------ 基础
     def _send(self, code, body, ctype="application/json; charset=utf-8", headers=None):
+        try:
+            print(f"[{time.strftime('%H:%M:%S')}] {getattr(self, '_req', '-')} -> {code}", flush=True)
+        except Exception:  # noqa: BLE001
+            pass
         if isinstance(body, str):
             body = body.encode("utf-8")
         self.send_response(code)
@@ -102,6 +107,7 @@ class Handler(BaseHTTPRequestHandler):
     def do_GET(self):
         parsed = urlparse(self.path)
         path, qs = parsed.path, parse_qs(parsed.query)
+        self._req = f"GET {path}"
         try:
             if path.startswith("/api/"):
                 return self._dispatch_get(path, qs)
@@ -194,6 +200,7 @@ class Handler(BaseHTTPRequestHandler):
     # ------------------------------------------------------------ POST
     def do_POST(self):
         path = urlparse(self.path).path
+        self._req = f"POST {path}"
         try:
             if path.startswith("/api/"):
                 return self._dispatch_post(path, self._body())
@@ -421,6 +428,14 @@ class Handler(BaseHTTPRequestHandler):
         headers = {}
         if target.name == "index.html":
             headers["Cache-Control"] = "no-store"
+            # 给静态资源加 mtime 版本号，避免浏览器继续用旧的 app.js
+            ver = "0"
+            try:
+                ver = str(int(max((config.WEB / n).stat().st_mtime for n in ("app.js", "styles.css"))))
+            except (OSError, ValueError):
+                pass
+            data = data.replace(b'/app.js"', f'/app.js?v={ver}"'.encode())
+            data = data.replace(b'/styles.css"', f'/styles.css?v={ver}"'.encode())
         self._send(200, data, ctype, headers)
 
 

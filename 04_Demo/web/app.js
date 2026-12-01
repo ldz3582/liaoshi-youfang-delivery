@@ -1,6 +1,8 @@
 /* 聊食有方 · 前端应用（原生 JS，无构建步骤） */
 'use strict';
 
+const BUILD = '2026-12-01 22:06';
+
 /* ============================================================ 状态与工具 */
 const S = {
   meta: null, settings: null, user: null, profile: null,
@@ -48,7 +50,7 @@ function closeModal() { $('#modal-root').innerHTML = ''; }
 function openModal({ title, sub, body, foot, wide }) {
   $('#modal-root').innerHTML = `
     <div class="modal-mask" data-close="1">
-      <div class="modal" style="${wide ? 'max-width:760px' : ''}" onclick="event.stopPropagation()">
+      <div class="modal" style="${wide ? 'max-width:760px' : ''}">
         <div class="modal-h"><div><h3>${esc(title)}</h3>${sub ? `<div class="tiny muted">${esc(sub)}</div>` : ''}</div>
           <div class="grow"></div><button class="btn btn-ghost btn-sm" data-act="modal-close">✕</button></div>
         <div class="modal-b">${body}</div>
@@ -734,6 +736,7 @@ document.addEventListener('click', async (e) => {
     return;
   }
   const act = t.dataset.act;
+  console.log('[act]', act, BUILD);
   const meal = t.dataset.meal;
 
   try {
@@ -940,7 +943,7 @@ async function openSettings() {
   S.settings = d;
   const c = d.config;
   openModal({
-    title: '大模型设置（BYOK）', sub: 'Key 仅保存在本机 data/llm_config.json，只发送到你的 BaseURL', body: `
+    title: '大模型设置（BYOK）', sub: `Key 仅保存在本机 data/llm_config.json，只发送到你的 BaseURL · JS ${BUILD}`, body: `
       <div class="row gap-8 mb-12">
         <span class="chip ${c.available ? 'ok' : 'warn'}">${c.available ? '已启用，可用大模型' : '未配置 Key，当前回退规则引擎'}</span>
         <span class="tiny muted">${esc(c.note)}</span>
@@ -1024,6 +1027,9 @@ function fillDemoQuiz() {
     budget: '12', canteen: '楠苑', dorm: '楠苑3号楼412', phone_tail: '8899',
   };
 }
+
+window.addEventListener('error', (e) => console.error('[js-error]', e.message));
+window.addEventListener('unhandledrejection', (e) => console.error('[js-reject]', e.reason && e.reason.message));
 
 /* ============================================================ 启动 */
 async function boot() {
