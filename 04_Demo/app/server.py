@@ -238,6 +238,13 @@ class Handler(BaseHTTPRequestHandler):
                 return self._json(err("请先填写并保存 BaseURL、API Key 与模型名", 409))
             res = llm.test()
             return self._json(ok(**res) if res.get("ok") else err(res.get("error") or "连接失败", 502))
+        if path == "/api/settings/llm/models":
+            if not self._is_local():
+                return self._json(err("模型列表仅允许在本机获取", 403))
+            ids, msg = llm.models(base_url=body.get("base_url"), api_key=body.get("api_key"))
+            if ids is None:
+                return self._json(err(msg or "拉取模型列表失败", 502))
+            return self._json(ok(models=ids))
 
 
         me = self._user()

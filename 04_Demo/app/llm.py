@@ -13,6 +13,7 @@
 
 import json
 import os
+import ssl
 import time
 import urllib.error
 import urllib.request
@@ -20,6 +21,9 @@ import urllib.request
 from . import config
 
 CONFIG_PATH = config.DATA / "llm_config.json"
+
+# 默认 UA（Python-urllib/x.y）会被部分 CDN 直接 403（Cloudflare 1010），必须显式带一个。
+USER_AGENT = "liaoshi-youfang/2.0 (+python-urllib)"
 
 PRESETS = {
     "deepseek": {"label": "DeepSeek", "base_url": "https://api.deepseek.com/v1", "model": "deepseek-chat"},
@@ -121,14 +125,56 @@ def _endpoint(base):
     return base + "/chat/completions"
 
 
+# macOS 上 python.org 版 Python 经常没有 CA 证书，直接访问 https 会报
+# CERTIFICATE_VERIFY_FAILED。按 certifi → 系统证书文件 → 默认上下文依次兜底。
+_CA_CANDIDATES = (
+    "/etc/ssl/cert.pem",
+    "/opt/homebrew/etc/ca-certificates/cert.pem",
+    "/usr/local/etc/openssl@3/cert.pem",
+    "/usr/local/etc/ca-certificates/cert.pem",
+)
+_SSL_CTX = None
+
+
+def _ssl_context():
+    global _SSL_CTX
+    if _SSL_CTX is not None:
+        return _SSL_CTX
+    try:
+        import certifi  # 可选依赖：装了就用它，最省事
+        _SSL_CTX = ssl.create_default_context(cafile=certifi.where())
+        return _SSL_CTX
+    except Exception:  # noqa: BLE001  没装 certifi 时继续往下找
+        pass
+    ctx = ssl.create_default_context()
+    if (ctx.cert_store_stats() or {}).get("x509", 0):
+        _SSL_CTX = ctx
+        return ctx
+    for path in _CA_CANDIDATES:
+        if not os.path.exists(path):
+            continue
+        try:
+            ctx.load_verify_locations(cafile=path)
+            _SSL_CTX = ctx
+            return ctx
+        except (OSError, ssl.SSLError):
+            continue
+    _SSL_CTX = ctx
+    return ctx
+
+
 def _post(url, payload, api_key, timeout):
     req = urllib.request.Request(
         url,
         data=json.dumps(payload).encode("utf-8"),
-        headers={"Content-Type": "application/json", "Authorization": f"Bearer {api_key}"},
+        headers={
+            "Content-Type": "application/json",
+            "Authorization": f"Bearer {api_key}",
+            "User-Agent": USER_AGENT,
+        },
         method="POST",
     )
-    with urllib.request.urlopen(req, timeout=timeout) as resp:
+    with urllib.request.urlopen(req, timeout=timeout, context=_ssl_context()) as resp:
         return json.loads(resp.read().decode("utf-8"))
 
 
@@ -174,7 +220,12 @@ def chat(messages, temperature=None, max_tokens=None, timeout=None):
                 continue
             break
         except urllib.error.URLError as exc:
-            last_err = f"网络错误：{exc.reason}"
+            reason = str(exc.reason)
+            if "CERTIFICATE_VERIFY_FAILED" in reason or "certificate verify failed" in reason:
+                last_err = ("HTTPS 证书校验失败：本机 Python 缺少 CA 证书，"
+                            "请在 .venv 里执行 pip install certifi 后重试")
+            else:
+                last_err = f"网络错误：{reason}"
             break
         except TimeoutError:
             last_err = "请求超时"
@@ -194,3 +245,47 @@ def test():
     if err:
         return {"ok": False, "error": err, "ms": ms}
     return {"ok": True, "reply": text, "ms": ms, "model": load().get("model")}
+
+
+def models(base_url=None, api_key=None, timeout=20):
+    """拉取上游 OpenAI 兼容 /models 列表，返回 (ids, error)。用于设置面板里选模型名。
+
+    base_url / api_key 可传当前表单里的值（不必先保存）；为空则用已保存的配置。
+    """
+    cfg = load()
+    base = (base_url or cfg.get("base_url") or "").rstrip("/")
+    key = api_key if api_key not in (None, "", MASK) else (cfg.get("api_key") or "")
+    if not base:
+        return None, "BaseURL 为空"
+    if base.endswith("/chat/completions"):
+        base = base[: -len("/chat/completions")]
+    req = urllib.request.Request(
+        base + "/models",
+        headers={"Authorization": f"Bearer {key}", "User-Agent": USER_AGENT},
+        method="GET",
+    )
+    try:
+        with urllib.request.urlopen(req, timeout=timeout, context=_ssl_context()) as resp:
+            data = json.loads(resp.read().decode("utf-8"))
+    except urllib.error.HTTPError as exc:
+        body = ""
+        try:
+            body = exc.read().decode("utf-8", "ignore")[:200]
+        except Exception:  # noqa: BLE001
+            pass
+        return None, f"HTTP {exc.code}" + (f"：{body}" if body else "")
+    except urllib.error.URLError as exc:
+        return None, f"网络错误：{exc.reason}"
+    except TimeoutError:
+        return None, "请求超时"
+    except json.JSONDecodeError:
+        return None, "返回不是合法 JSON"
+    items = data.get("data") if isinstance(data, dict) else data
+    if not isinstance(items, list):
+        return None, "上游没有返回模型列表"
+    ids = []
+    for it in items:
+        mid = it.get("id") if isinstance(it, dict) else str(it)
+        if mid and mid not in ids:
+            ids.append(mid)
+    return ids, ""

@@ -868,6 +868,7 @@ document.addEventListener('click', async (e) => {
 
     /* 设置 */
     if (act === 'settings-save') return saveSettings();
+    if (act === 'settings-models') return loadModelList(t);
     if (act === 'settings-test') return testSettings();
     if (act === 'settings-clear') {
       if (!confirm('确认清除本机保存的 API Key？清除后回退规则引擎。')) return;
@@ -948,7 +949,7 @@ async function openSettings() {
         <div class="field"><label>服务商预设</label><select class="input" id="set-preset">
           ${(c.presets || []).map((p) => `<option value="${p.id}" ${p.id === c.preset ? 'selected' : ''}>${esc(p.label)}</option>`).join('')}
         </select></div>
-        <div class="field"><label>模型名</label><input class="input" id="set-model" value="${esc(c.model)}" placeholder="deepseek-chat"></div>
+        <div class="field"><label>模型名</label><input class="input" id="set-model" list="set-model-list" value="${esc(c.model)}" placeholder="deepseek/deepseek-v4.1-flash"><datalist id="set-model-list"></datalist></div>
       </div>
       <div class="field mt-12"><label>BaseURL（OpenAI 兼容）</label><input class="input" id="set-base" value="${esc(c.base_url)}" placeholder="https://api.deepseek.com/v1"></div>
       <div class="field mt-12"><label>API Key ${c.api_key_set ? `（已保存：${esc(c.api_key_masked)}，留空不修改）` : ''}</label>
@@ -959,6 +960,7 @@ async function openSettings() {
       </div>
       <div class="divider"></div>
       <div class="row"><div class="grow"><b style="font-size:13px">连通性测试</b><div class="tiny muted" id="test-result">保存后可发一条 20 token 的短请求验证</div></div>
+        <button class="btn btn-sm" data-act="settings-models">拉取模型列表</button>
         <button class="btn btn-sm" data-act="settings-test">测试连接</button>
         <button class="btn btn-sm" data-act="settings-clear">清除 Key</button></div>`,
     foot: `<button class="btn" data-act="settings-reset">恢复默认</button>
@@ -983,6 +985,24 @@ async function saveSettings() {
     toast('配置已保存', 'ok'); closeModal();
     if (S.user && S.user.role !== 'merchant') renderPlan();
   } catch (err) { toast(err.message, 'err'); }
+}
+
+async function loadModelList(btn) {
+  const label = btn ? btn.textContent : '';
+  if (btn) { btn.disabled = true; btn.textContent = '拉取中…'; }
+  const box = $('#test-result');
+  try {
+    const d = await api('/api/settings/llm/models', {
+      base_url: $('#set-base').value.trim(), api_key: $('#set-key').value.trim(),
+    });
+    const ids = d.models || [];
+    $('#set-model-list').innerHTML = ids.map((m) => `<option value="${esc(m)}"></option>`).join('');
+    if (box) box.innerHTML = `<span style="color:var(--ok)">✓ 共 ${ids.length} 个模型，点「模型名」输入框可直接选</span>`;
+  } catch (err) {
+    if (box) box.innerHTML = `<span style="color:var(--bad)">✕ ${esc(err.message)}</span>`;
+  } finally {
+    if (btn) { btn.disabled = false; btn.textContent = label; }
+  }
 }
 
 async function testSettings() {
