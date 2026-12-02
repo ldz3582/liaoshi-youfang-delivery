@@ -1,7 +1,7 @@
 /* 聊食有方 · 前端应用（原生 JS，无构建步骤） */
 'use strict';
 
-const BUILD = '2026-12-01 22:11';
+const BUILD = '2026-12-02 09:50 · 骑手端';
 
 /* ============================================================ 状态与工具 */
 const S = {
@@ -10,7 +10,9 @@ const S = {
   coach: [], quiz: { questions: [], i: 0, answers: {} },
   login: { role: 'student', mode: 'login' },
   week: 1, merchant: { tab: 'queue', stats: null, orders: [], dishes: [] },
+  rider: { tab: 'available', stats: null, available: [], active: [], done: [] },
   timer: null, busy: false, ai: { available: false },
+  enter: new Set(), rk: '',
 };
 
 const $ = (sel, root = document) => root.querySelector(sel);
@@ -20,8 +22,29 @@ const num = (v, d = 0) => (v === null || v === undefined || v === '' ? '—' : N
 const MEALS = ['早餐', '午餐', '晚餐'];
 const STATUS = {
   pending: ['待接单', 'warn'], accepted: ['已接单', 'blue'], cooking: ['制作中', 'purple'],
-  ready: ['待取餐', 'brand'], done: ['已完成', 'ok'], cancelled: ['已取消', 'bad'],
+  ready: ['待骑手接单', 'brand'], rider_taken: ['骑手已接单', 'blue'],
+  picked: ['配送中', 'purple'], done: ['已送达', 'ok'], cancelled: ['已取消', 'bad'],
 };
+
+/* 配送楼栋下拉：按学苑 / 紫藤分组，来自 /api/meta */
+function dormOptions(selected) {
+  const groups = (S.meta && S.meta.dorm_groups) || [];
+  return groups.map((g) => `<optgroup label="${esc(g.zone)}">${g.buildings.map((b) =>
+    `<option value="${esc(b)}" ${b === selected ? 'selected' : ''}>${esc(b)}</option>`).join('')}</optgroup>`).join('');
+}
+function riderOf(o) {
+  if (!o || !o.rider_name) return '';
+  return o.rider_name + (o.rider_phone ? ' · 尾号 ' + o.rider_phone : '');
+}
+function defaultBuilding() {
+  const bs = (S.meta && S.meta.dorm_buildings) || [];
+  const d = (S.user && S.user.dorm) || '';
+  return bs.find((b) => d.indexOf(b) === 0) || bs[0] || '';
+}
+function lastRoom() {
+  const o = (S.orders || []).find((x) => x.room);
+  return o ? o.room : '';
+}
 
 async function api(path, body, method) {
   const opt = { method: method || (body !== undefined ? 'POST' : 'GET'), headers: {}, credentials: 'same-origin' };
@@ -41,9 +64,10 @@ function toast(msg, type = '') {
   const root = $('#toast-root');
   const el = document.createElement('div');
   el.className = 'toast ' + type;
-  el.textContent = msg;
+  el.innerHTML = '<span></span><i class="tbar"></i>';
+  el.firstChild.textContent = msg;
   root.appendChild(el);
-  setTimeout(() => { el.style.opacity = '0'; el.style.transform = 'translate(-50%,8px)'; }, 2400);
+  setTimeout(() => { el.style.opacity = '0'; el.style.transform = 'translate(-50%,8px)'; el.style.transition = '.25s ease'; }, 2400);
   setTimeout(() => el.remove(), 2800);
 }
 function closeModal() { $('#modal-root').innerHTML = ''; }
@@ -68,6 +92,184 @@ function statusChip(st) {
 function startTimer(fn, ms) { clearInterval(S.timer); S.timer = setInterval(fn, ms); }
 function stopTimer() { clearInterval(S.timer); S.timer = null; }
 
+/* ============================================================ 动效引擎
+   原则：不改变业务逻辑，所有动画都可以被 prefers-reduced-motion 关掉。
+   - markEnter: 首次进入某页时给容器加 .enter，触发 CSS 错峰入场；定时刷新不重播
+   - decorate: 补光斑/光球、数字滚动、环形进度；MutationObserver 兜住动态插入的节点
+   ============================================================ */
+const REDUCED = !!(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches);
+const easeOutCubic = (t) => 1 - Math.pow(1 - t, 3);
+const inEnter = (el) => !!(el && el.closest && el.closest('.enter'));
+
+function markEnter(el, key) {
+  if (!el) return;
+  if (!(S.enter instanceof Set)) S.enter = new Set();
+  if (!S.enter.has(key)) { S.enter.add(key); el.classList.add('enter'); }
+  decorate(el);
+}
+
+/* 登录页 / Hero：光标跟随光斑 + 漂浮光球 */
+function enhanceSurface(el) {
+  if (el.dataset.mt) return;
+  el.dataset.mt = '1';
+  const spot = document.createElement('div'); spot.className = 'mt-spot';
+  el.appendChild(spot);
+  const n = el.classList.contains('login-left') ? 3 : 2;
+  for (let i = 1; i <= n; i += 1) {
+    const o = document.createElement('i'); o.className = 'mt-orb o' + i; el.appendChild(o);
+  }
+  if (REDUCED) return;
+  el.addEventListener('pointermove', (e) => {
+    const r = el.getBoundingClientRect();
+    el.style.setProperty('--mx', (((e.clientX - r.left) / r.width) * 100).toFixed(1) + '%');
+    el.style.setProperty('--my', (((e.clientY - r.top) / r.height) * 100).toFixed(1) + '%');
+  });
+  el.addEventListener('pointerleave', () => {
+    el.style.setProperty('--mx', '50%'); el.style.setProperty('--my', '42%');
+  });
+}
+
+/* 数字滚动：保留 ¥ / % / 单位等前后缀 */
+function animateCount(el) {
+  if (el.dataset.mtCnt) return;
+  el.dataset.mtCnt = '1';
+  const node = el.firstChild;
+  if (!node || node.nodeType !== 3) return;
+  const raw = node.nodeValue || '';
+  const m = raw.match(/-?\d+(?:\.\d+)?/);
+  if (!m) return;
+  const target = Number(m[0]);
+  if (!isFinite(target) || target === 0) return;
+  const dec = (m[0].split('.')[1] || '').length;
+  const pre = raw.slice(0, m.index), suf = raw.slice(m.index + m[0].length);
+  const fmt = (v) => pre + (dec ? v.toFixed(dec) : String(Math.round(v))) + suf;
+  if (REDUCED) return;
+  const dur = 780 + Math.min(520, Math.abs(target) * 1.5);
+  const t0 = performance.now();
+  const tick = (now) => {
+    const t = Math.min(1, (now - t0) / dur);
+    node.nodeValue = fmt(target * easeOutCubic(t));
+    if (t < 1 && node.isConnected) requestAnimationFrame(tick);
+    else node.nodeValue = fmt(target);
+  };
+  node.nodeValue = fmt(0);
+  requestAnimationFrame(tick);
+}
+
+/* 环形体质分：逐帧写入 --v，让 conic-gradient 从 0 转到目标值 */
+function animateRing(el) {
+  if (el.dataset.mtRing) return;
+  el.dataset.mtRing = '1';
+  const target = Number(el.style.getPropertyValue('--v')) || 0;
+  if (REDUCED || !target) return;
+  const dur = 1000, t0 = performance.now();
+  el.style.setProperty('--v', '0');
+  const tick = (now) => {
+    const t = Math.min(1, (now - t0) / dur);
+    el.style.setProperty('--v', (target * easeOutCubic(t)).toFixed(1));
+    if (t < 1 && el.isConnected) requestAnimationFrame(tick);
+    else el.style.setProperty('--v', target);
+  };
+  requestAnimationFrame(tick);
+}
+
+const COUNT_SEL = '.hero-stats b,.rep-card .v,.mstat .v,.ring-wrap b,.meal-tot b';
+function decorate(scope) {
+  const root = scope || document;
+  if (!root.querySelectorAll) return;
+  root.querySelectorAll('.login-left,.hero-main').forEach(enhanceSurface);
+  root.querySelectorAll('.ai-body[data-type]').forEach((el) => { if (!el.dataset.mtType) typeOut(el); });
+  if (REDUCED) return;
+  root.querySelectorAll(COUNT_SEL).forEach((el) => { if (inEnter(el)) animateCount(el); });
+  root.querySelectorAll('.ring').forEach((el) => { if (inEnter(el)) animateRing(el); });
+}
+
+/* AI 点评：逐字打出（只在刚生成时播放一次） */
+function typeOut(el) {
+  const full = el.textContent || '';
+  el.dataset.mtType = '1';
+  if (REDUCED || !full) return;
+  el.classList.add('typing');
+  el.textContent = '';
+  let i = 0;
+  const chunk = Math.max(1, Math.round(full.length / 200));
+  const step = () => {
+    if (!el.isConnected) { el.classList.remove('typing'); return; }
+    i += chunk;
+    el.textContent = full.slice(0, i);
+    if (i < full.length) setTimeout(step, 16);
+    else { el.classList.remove('typing'); el.textContent = full; }
+  };
+  setTimeout(step, 140);
+}
+
+/* 点击水波纹 */
+function bindRipple() {
+  document.addEventListener('pointerdown', (e) => {
+    if (REDUCED || !e.target.closest) return;
+    const b = e.target.closest('.btn');
+    if (!b || b.disabled) return;
+    const r = b.getBoundingClientRect();
+    const d = Math.max(r.width, r.height) * 2.2;
+    const s = document.createElement('span');
+    s.className = 'rip';
+    s.style.width = s.style.height = d + 'px';
+    s.style.left = (e.clientX - r.left - d / 2) + 'px';
+    s.style.top = (e.clientY - r.top - d / 2) + 'px';
+    b.appendChild(s);
+    setTimeout(() => s.remove(), 700);
+  }, true);
+}
+
+/* 下单 / 打卡成功时的彩带 */
+function confetti(cx, cy, n) {
+  if (REDUCED) return;
+  const x = cx == null ? window.innerWidth / 2 : cx;
+  const y = cy == null ? window.innerHeight * 0.26 : cy;
+  const host = document.createElement('div');
+  host.className = 'confetti-host';
+  document.body.appendChild(host);
+  const colors = ['#c05621', '#e0a84e', '#f0a566', '#2f7d4f', '#4f66b8', '#e8c9a6', '#7d4ba8'];
+  const total = n || 30;
+  for (let i = 0; i < total; i += 1) {
+    const s = document.createElement('i');
+    const ang = (i / total) * Math.PI * 2 + Math.random() * 0.5;
+    const dist = 70 + Math.random() * 190;
+    s.style.setProperty('--dx', (Math.cos(ang) * dist).toFixed(0) + 'px');
+    s.style.setProperty('--dy', (Math.sin(ang) * dist - 60).toFixed(0) + 'px');
+    s.style.setProperty('--rot', (Math.random() * 720 - 360).toFixed(0) + 'deg');
+    s.style.left = x + 'px';
+    s.style.top = y + 'px';
+    s.style.background = colors[i % colors.length];
+    s.style.animationDelay = (Math.random() * 0.1).toFixed(2) + 's';
+    if (Math.random() > 0.6) s.style.borderRadius = '50%';
+    host.appendChild(s);
+  }
+  setTimeout(() => host.remove(), 2000);
+}
+
+/* AI 生成中：把内容区换成跳动的小圆点 */
+function setThinking(btn) {
+  const card = btn && btn.closest ? btn.closest('.ai-card') : null;
+  if (!card) return;
+  const body = card.querySelector('.ai-body');
+  if (body) body.innerHTML = '<span class="dots"><i></i><i></i><i></i></span>';
+}
+
+function initMotion() {
+  if (window.__mtInit) return;
+  window.__mtInit = 1;
+  bindRipple();
+  let raf = 0;
+  const obs = new MutationObserver(() => {
+    if (raf) return;
+    raf = requestAnimationFrame(() => { raf = 0; decorate(document); });
+  });
+  const root = $('#root');
+  if (root) obs.observe(root, { childList: true, subtree: true });
+  decorate(document);
+}
+
 /* ============================================================ 路由 */
 function go(hash) {
   if (location.hash === hash) render();
@@ -85,14 +287,21 @@ async function render() {
   stopTimer();
   const r = currentRoute();
 
+  /* 路由切换时重置入场动画记录：换页重新播放，页内刷新不重播 */
+  const rk = r.page + '/' + r.sub;
+  if (S.rk !== rk) { S.rk = rk; S.enter = new Set(); }
+
   if (!S.user && r.page !== 'login') { location.hash = '#/login'; return; }
   if (S.user && r.page === 'login') {
-    location.hash = S.user.role === 'merchant' ? '#/merchant' : (S.profile ? '#/app/plan' : '#/quiz');
+    if (S.user.role === 'merchant') location.hash = '#/merchant';
+    else if (S.user.role === 'rider') location.hash = '#/rider';
+    else location.hash = S.profile ? '#/app/plan' : '#/quiz';
     return;
   }
   if (!S.user) return renderLogin();
 
   if (S.user.role === 'merchant') return renderMerchant();
+  if (S.user.role === 'rider') return renderRider();
 
   if (!S.profile && r.page !== 'quiz') { location.hash = '#/quiz'; return; }
   if (r.page === 'quiz') return renderQuiz();
@@ -104,8 +313,11 @@ async function render() {
 /* ============================================================ 登录 */
 function renderLogin() {
   const meta = S.meta || { canteens: [], demo_students: [], demo_merchants: [] };
-  const demo = S.login.role === 'merchant' ? (meta.demo_merchants || []) : (meta.demo_students || []);
+  const demo = S.login.role === 'merchant' ? (meta.demo_merchants || [])
+    : (S.login.role === 'rider' ? (meta.demo_riders || []) : (meta.demo_students || []));
   const isReg = S.login.mode === 'register' && S.login.role === 'student';
+  const accountLabel = S.login.role === 'merchant' ? '食堂账号' : (S.login.role === 'rider' ? '骑手账号' : '学号');
+  const accountHint = S.login.role === 'merchant' ? '例如 ny001' : (S.login.role === 'rider' ? '例如 rider001' : '例如 20240001');
   $('#root').innerHTML = `
   <div class="login">
     <div class="login-left">
@@ -113,11 +325,11 @@ function renderLogin() {
       <div class="login-hero">
         <div class="kicker">Liaocheng University · Campus Health</div>
         <h1>先测体质，<br>再让 AI 把<em>今天吃什么</em><br>和<em>怎么练</em>算清楚。</h1>
-        <p>登录 → 体质检测 → 三餐方案 → 一键下单 → 食堂接单。方案由三 Agent 协同生成：检索候选、组合求解、11 项营养自检，过程可展开复核。</p>
+        <p>登录 → 体质检测 → 三餐方案 → 一键下单 → 食堂出餐 → 骑手送到宿舍楼下。方案由三 Agent 协同生成：检索候选、组合求解、11 项营养自检，过程可展开复核。</p>
         <div class="flow">
           <div class="flow-step"><b>01</b><div>体质检测<span>身高体重、活动量、睡眠、目标 → 热量与蛋白目标</span></div></div>
           <div class="flow-step"><b>02</b><div>AI 三餐方案<span>检索 Agent → 搭配 Agent → 评析 Agent，逐餐 11 项自检</span></div></div>
-          <div class="flow-step"><b>03</b><div>下单与接单<span>学生按餐下单，对应食堂商家接单、制作、出餐</span></div></div>
+          <div class="flow-step"><b>03</b><div>下单与配送<span>学生选宿舍楼下单，食堂出餐，骑手接单送到楼下</span></div></div>
           <div class="flow-step"><b>04</b><div>四周健身计划<span>按目标与水平生成，动作要领、渐进加量、打卡周报</span></div></div>
         </div>
       </div>
@@ -126,16 +338,17 @@ function renderLogin() {
     <div class="login-right">
       <div class="login-card">
         <h2>${isReg ? '创建学生账号' : '登录聊食有方'}</h2>
-        <p class="lead">${isReg ? '首次使用请填写学号与姓名，密码至少 6 位。' : '学生用学号登录；商家用食堂账号登录，处理接单与出餐。'}</p>
+        <p class="lead">${isReg ? '首次使用请填写学号与姓名，密码至少 6 位。' : '学生用学号登录；商家用食堂账号接单出餐；骑手用骑手账号抢单并送到宿舍楼下。'}</p>
         <div class="seg">
           <button class="${S.login.role === 'student' ? 'on' : ''}" data-act="login-role" data-role="student">学生端</button>
           <button class="${S.login.role === 'merchant' ? 'on' : ''}" data-act="login-role" data-role="merchant">商家端</button>
+          <button class="${S.login.role === 'rider' ? 'on' : ''}" data-act="login-role" data-role="rider">骑手端</button>
         </div>
         <form id="login-form" class="col gap-12">
-          <div class="field"><label>${S.login.role === 'merchant' ? '食堂账号' : '学号'}</label>
-            <input class="input" id="f-sid" autocomplete="username" placeholder="${S.login.role === 'merchant' ? '例如 ny001' : '例如 20240001'}"></div>
+          <div class="field"><label>${accountLabel}</label>
+            <input class="input" id="f-sid" autocomplete="username" placeholder="${accountHint}"></div>
           ${isReg ? `<div class="field"><label>姓名</label><input class="input" id="f-name" placeholder="例如 李同学"></div>
-          <div class="field"><label>宿舍（选填）</label><input class="input" id="f-dorm" placeholder="例如 楠苑3号楼412"></div>` : ''}
+          <div class="field"><label>宿舍楼（选填，配送用）</label><select class="input" id="f-dorm">${dormOptions()}</select></div>` : ''}
           <div class="field"><label>密码</label><input class="input" id="f-pwd" type="password" autocomplete="current-password" placeholder="演示密码 123456"></div>
           <button class="btn btn-primary btn-lg btn-block" type="submit" id="login-btn">${isReg ? '注册并登录' : '登 录'}</button>
         </form>
@@ -166,6 +379,7 @@ function renderLogin() {
     if ($('#f-pwd')) $('#f-pwd').value = '123456';
   }));
   const s = $('#f-sid'); if (s) s.focus();
+  markEnter($('.login'), 'login');
 }
 
 async function loginSubmit(e) {
@@ -194,6 +408,7 @@ async function afterLogin() {
   S.orders = od ? (od.orders || []) : [];
   S.review = null;
   if (S.user.role === 'merchant') { await loadMerchant(); go('#/merchant'); return; }
+  if (S.user.role === 'rider') { await loadRider(); go('#/rider'); return; }
   await loadPlan();
   go(S.profile ? '#/app/plan' : '#/quiz');
 }
@@ -229,7 +444,7 @@ function renderQuiz() {
   }
   const pct = Math.round(((i + 1) / qs.length) * 100);
   $('#root').innerHTML = `
-  <div class="view" style="max-width:820px">
+  <div class="view quiz-view" style="max-width:820px">
     <div class="row mb-16">
       <button class="btn btn-ghost btn-sm" data-act="logout">← 退出</button>
       <div class="grow"></div>
@@ -264,6 +479,7 @@ function renderQuiz() {
     if (q.type === 'number') inp.addEventListener('input', () => { S.quiz.answers[q.id] = inp.value; });
     else inp.addEventListener('input', () => { S.quiz.answers[q.id] = inp.value; });
   }
+  markEnter($('#root .view'), 'quiz-' + i);
 }
 
 async function loadQuiz() {
@@ -325,7 +541,7 @@ function renderStudentShell(sub) {
 }
 
 function shell(page, title, crumb, content, opts = {}) {
-  const pending = (S.orders || []).filter((o) => ['pending', 'accepted', 'cooking', 'ready'].includes(o.status)).length;
+  const pending = (S.orders || []).filter((o) => !['done', 'cancelled'].includes(o.status)).length;
   const nav = [
     ['plan', '方', '今日方案', ''],
     ['fitness', '练', '健身计划', ''],
@@ -359,6 +575,7 @@ function shell(page, title, crumb, content, opts = {}) {
       <div class="view ${opts.wide ? 'view-wide' : ''}">${content}</div>
     </div>
   </div>`;
+  markEnter($('#root .view'), page);
 }
 
 /* ============================================================ 今日方案 */
@@ -366,7 +583,7 @@ function mealCard(meal) {
   const m = (S.plan.meals || {})[meal] || {};
   const label = { 早餐: '早餐', 午餐: '午餐', 晚餐: '晚餐' }[meal];
   if (!m.available) {
-    return `<div class="meal"><div class="meal-h"><span class="mt">${label}</span><div class="grow"></div><span class="chip bad">无解</span></div>
+    return `<div class="meal" data-meal="${meal}"><div class="meal-h"><span class="mt">${label}</span><div class="grow"></div><span class="chip bad">无解</span></div>
       <div class="meal-b"><div class="tiny muted" style="line-height:1.7">${esc(m.hint || '当前约束下凑不出合格方案')}</div>
       <div class="mt-8"><button class="btn btn-sm" data-act="gen-plan">换个约束重新生成</button></div></div></div>`;
   }
@@ -378,7 +595,7 @@ function mealCard(meal) {
     </div>`).join('');
   const checks = (m.checks || []).map((c) => `<div class="check-row ${c['结论'] === '达标' ? 'ok' : 'bad'}"><span class="st">${c['结论'] === '达标' ? '✓' : '✕'}</span><span>${esc(c['项'])}</span><span class="muted" style="margin-left:auto">${esc(c['实际'])}</span></div>`).join('');
   const trace = (m.trace || []).map((t) => `<div class="step"><b>${esc(t['步'] || '')}</b><span><b style="color:var(--ink)">${esc(t['工具'] || '')}</b> · ${esc(t['说明'] || '')}<br><span class="muted">${esc(t['产出'] || '')}</span></span></div>`).join('');
-  return `<div class="meal">
+  return `<div class="meal" data-meal="${meal}">
     <div class="meal-h"><span class="mt">${label}</span><div class="sub">建议 ${num((S.plan.meals[meal].targets || {}).kcal_lo)}–${num((S.plan.meals[meal].targets || {}).kcal_hi)} kcal</div>
       <div class="grow"></div><span class="badge11">✓ ${m.checks_passed || 0}/${m.checks_total || 0}</span></div>
     <div class="meal-b">
@@ -427,7 +644,7 @@ function renderPlan() {
   const aiBlock = S.review
     ? `<div class="ai-card"><div class="ai-h"><span class="ai-ic">AI</span><b>营养师点评</b>
         <span class="tag ${S.review.source === 'llm' ? 'purple' : 'blue'}">${S.review.source === 'llm' ? '大模型 · ' + esc(S.review.model || '') : '规则引擎'}</span></div>
-        <div class="ai-body">${esc(S.review.text)}</div>
+        <div class="ai-body"${S.review.fresh ? ' data-type="1"' : ''}>${esc(S.review.text)}</div>
         <div class="ai-foot"><button class="btn btn-ghost btn-sm" data-act="review">重新生成点评</button>
         ${S.review.error ? `<span class="tiny muted">大模型调用失败：${esc(S.review.error)}，已回退规则</span>` : ''}</div></div>`
     : `<div class="ai-card"><div class="ai-h"><span class="ai-ic">AI</span><b>营养师点评</b>
@@ -446,6 +663,12 @@ function renderPlan() {
           <div>蛋白目标<b>${num(p.protein_target)} <small style="font-size:11px">g</small></b></div>
           <div>三餐花费<b>¥${num(totalPrice, 1)}</b></div>
           <div>方案自检<b>${MEALS.map((m) => ((S.plan.meals || {})[m] || {}).checks_passed || 0).join(' / ')}</b></div>
+        </div>
+        <div class="hero-flow">
+          <div class="hf"><b>检索 Agent</b><span>按体质目标筛候选</span></div><i class="hf-line"></i>
+          <div class="hf"><b>搭配 Agent</b><span>组合求解凑三餐</span></div><i class="hf-line"></i>
+          <div class="hf"><b>评析 Agent</b><span>11 项营养自检</span></div><i class="hf-line"></i>
+          <div class="hf"><b>计划 Agent</b><span>四周训练·可打卡</span></div>
         </div>
       </div>
       <div class="hero-side">
@@ -522,7 +745,8 @@ function renderFitness() {
 
   const content = `
     <div class="report">
-      <div class="rep-card"><div class="k">完成率</div><div class="v">${num(rep.pct)}<small>%</small></div></div>
+      <div class="rep-card"><div class="k">完成率</div><div class="v">${num(rep.pct)}<small>%</small></div>
+        <div class="rep-bar"><i style="width:${Math.max(0, Math.min(100, Number(rep.pct) || 0))}%"></i></div></div>
       <div class="rep-card"><div class="k">已完成 / 总训练</div><div class="v">${num(rep.done)}<small> / ${num(rep.total)}</small></div></div>
       <div class="rep-card"><div class="k">累计训练</div><div class="v">${num(rep.minutes)}<small> 分钟</small></div></div>
       <div class="rep-card"><div class="k">连续打卡</div><div class="v">${num(rep.streak)}<small> 天</small></div></div>
@@ -561,28 +785,42 @@ async function routeOrders() {
 }
 
 function stepper(status) {
-  const seq = ['pending', 'accepted', 'cooking', 'ready', 'done'];
+  const seq = ['pending', 'accepted', 'cooking', 'ready', 'rider_taken', 'picked', 'done'];
   if (status === 'cancelled') return '<div class="chip bad">订单已取消</div>';
   const idx = seq.indexOf(status);
-  const labels = { pending: '已下单', accepted: '商家接单', cooking: '制作中', ready: '待取餐', done: '已完成' };
-  return `<div class="stepper">${seq.map((s, i) => `
-    <div class="step ${i < idx ? 'done' : (i === idx ? 'on' : '')}"><span class="c">${i < idx ? '✓' : i + 1}</span>${labels[s]}</div>
-    ${i < seq.length - 1 ? '<span class="step-line"></span>' : ''}`).join('')}</div>`;
+  const labels = { pending: '已下单', accepted: '商家接单', cooking: '制作中', ready: '等待骑手',
+    rider_taken: '骑手接单', picked: '配送中', done: '已送达' };
+  return `<div class="stepper">${seq.map((s, i) => {
+    const done = i < idx || (i === idx && status === 'done');
+    return `<div class="step ${done ? 'done' : (i === idx ? 'on' : '')}"><span class="c">${done ? '✓' : i + 1}</span>${labels[s]}</div>
+      ${i < seq.length - 1 ? '<span class="step-line"></span>' : ''}`;
+  }).join('')}</div>`;
 }
 
 function renderOrders() {
   const list = S.orders || [];
-  const cards = list.map((o) => `
+  const cards = list.map((o) => {
+    const rider = riderOf(o);
+    const showCode = ['accepted', 'ready', 'rider_taken', 'picked'].includes(o.status);
+    return `
     <div class="order">
       <div class="order-h">
         <span class="oid">${esc(o.id)}</span><span class="chip">${esc(o.meal)}</span>
         ${statusChip(o.status)}
-        <div class="grow"></div><span class="amt">¥${num(o.amount, 1)}</span>
+        <div class="grow"></div>
+        <span class="tiny muted">含配送 ¥${num(o.delivery_fee, 1)}</span>
+        <span class="amt">¥${num(o.total == null ? o.amount : o.total, 1)}</span>
       </div>
       <div class="order-b">
+        <div class="addr-line">
+          <span class="addr-ic">楼</span>
+          <div class="grow"><b>${esc(o.address || '未填写配送地址')}</b>
+            <div class="tiny muted">${o.status === 'done' ? '已送达宿舍楼下' : (rider ? '骑手 ' + esc(rider) + ' 正在配送' : '出餐后由骑手送到楼下')}</div></div>
+          <span class="tiny muted">${esc(o.canteen)} 出餐</span>
+        </div>
         <div class="row gap-6 wrap">${(o.items || []).map((i) => `<span class="oid-chip">${esc(i.name)} · ¥${num(i.price, 1)}</span>`).join('')}</div>
         ${stepper(o.status)}
-        ${o.status === 'ready' || o.status === 'accepted' ? `<div class="row gap-8 mt-8"><span class="tiny muted">取餐码</span><span class="pickup">${esc(o.pickup_code)}</span><span class="tiny muted">${esc(o.canteen)} · 请到对应窗口取餐</span></div>` : ''}
+        ${showCode ? `<div class="row gap-8 mt-8"><span class="tiny muted">取餐码</span><span class="pickup">${esc(o.pickup_code)}</span><span class="tiny muted">送达楼下后凭码取餐 · ${esc(o.phone_tail || '')}${o.phone_tail ? ' 尾号' : ''}</span></div>` : ''}
         ${o.note ? `<div class="tiny muted mt-8">备注：${esc(o.note)}</div>` : ''}
       </div>
       <div class="order-foot">
@@ -591,11 +829,12 @@ function renderOrders() {
         ${o.status === 'pending' ? `<button class="btn btn-sm btn-danger" data-act="cancel-order" data-id="${o.id}">取消订单</button>` : ''}
         <button class="btn btn-sm" data-act="order-detail" data-id="${o.id}">查看时间线</button>
       </div>
-    </div>`).join('');
+    </div>`;
+  }).join('');
 
-  shell('orders', '我的订单', '状态实时同步自商家端', `
+  shell('orders', '我的订单', '状态同步自商家端与骑手端', `
     <div class="row mb-16"><div class="grow"><b style="font-size:15px">共 ${list.length} 笔订单</b>
-      <div class="tiny muted">下单后由对应食堂接单；状态变化会在这里更新。</div></div>
+      <div class="tiny muted">商家出餐后骑手接单，送到你选择的宿舍楼下；送达时核对取餐码。</div></div>
       <button class="btn btn-sm" data-act="refresh-orders">刷新</button></div>
     ${cards || `<div class="card card-pad empty">还没有订单。去「今日方案」选一餐下单吧。</div>`}`, { wide: true, extra: aiChip() });
   startTimer(async () => { const d = await tryApi('/api/orders'); if (d) { S.orders = d.orders || []; renderOrders(); } }, 8000);
@@ -667,16 +906,23 @@ async function renderMerchant() {
     : (tab === 'done' ? orders.filter((o) => o.status === 'done') : orders);
 
   const stats = [
-    ['今日订单', st.today ?? 0, '单'], ['待接单', st.pending ?? 0, '单'], ['今日成交', '¥' + num(st.today_gmv, 1), ''],
-    ['累计成交', '¥' + num(st.gmv, 1), ''], ['平均出餐', st.avg_prepare_min == null ? '—' : (st.avg_prepare_min < 1 ? '<1 分钟' : st.avg_prepare_min + ' 分钟'), ''],
+    ['今日订单', st.today ?? 0, '单'], ['待接单', st.pending ?? 0, '单'], ['待骑手', st.waiting_rider ?? 0, '单'],
+    ['今日成交', '¥' + num(st.today_gmv, 1), ''],
+    ['平均出餐', st.avg_prepare_min == null ? '—' : (st.avg_prepare_min < 1 ? '<1 分钟' : st.avg_prepare_min + ' 分钟'), ''],
   ].map(([k, v, u], i) => `<div class="mstat ${i === 1 && st.pending ? 'hot' : ''}"><div class="k">${k}</div><div class="v">${v}<small>${u}</small></div></div>`).join('');
 
   const cards = filtered.map((o) => {
-    const next = { pending: '接单', accepted: '开始制作', cooking: '制作完成', ready: '完成取餐' }[o.status];
+    const next = { pending: '接单', accepted: '开始制作', cooking: '出餐完成' }[o.status];
+    const rider = riderOf(o);
     return `<div class="qcard ${o.status === 'pending' ? 'urgent' : ''}">
-      <div><div class="qid">${esc(o.id)}</div><div class="qmeal">${esc(o.meal)} · ${esc(o.name || '')}</div></div>
-      <div class="grow"><div class="row gap-6 wrap">${(o.items || []).map((i) => `<span class="oid-chip">${esc(i.name)}${i.window ? ' · ' + esc(i.window) : ''}</span>`).join('')}</div>
-        <div class="tiny muted mt-4">${esc(o.created_at)} · 取餐码 ${esc(o.pickup_code)} ${o.note ? ' · 备注：' + esc(o.note) : ''}</div></div>
+      <div><div class="qid">${esc(o.id)}</div><div class="qmeal">${esc(o.meal)} · ${esc(o.canteen)}</div></div>
+      <div class="grow">
+        <div class="qaddr"><span class="addr-ic">楼</span><b>${esc(o.address || '未填地址')}</b>
+          <span class="tiny muted">${esc(o.phone_tail || '')}${o.phone_tail ? ' 尾号' : ''}</span></div>
+        <div class="row gap-6 wrap mt-4">${(o.items || []).map((i) => `<span class="oid-chip">${esc(i.name)}${i.window ? ' · ' + esc(i.window) : ''}</span>`).join('')}</div>
+        <div class="tiny muted mt-4">${esc(o.created_at)} · 取餐码 ${esc(o.pickup_code)} ${o.note ? ' · 备注：' + esc(o.note) : ''}
+          ${rider ? ' · ' + esc(rider) : ''}</div>
+      </div>
       <div class="row gap-8"><span class="amt" style="font-size:15px">¥${num(o.amount, 1)}</span>${statusChip(o.status)}
         ${next ? `<button class="btn btn-primary btn-sm" data-act="m-advance" data-id="${o.id}">${next}</button>` : ''}
         ${['pending', 'accepted', 'cooking'].includes(o.status) ? `<button class="btn btn-sm btn-ghost" data-act="m-cancel" data-id="${o.id}">取消</button>` : ''}
@@ -692,13 +938,13 @@ async function renderMerchant() {
   const tabBtn = (k, label) => `<button class="week-tab ${tab === k ? 'on' : ''}" data-act="m-tab" data-tab="${k}">${label}</button>`;
   const content = `
     <div class="row mb-16" style="justify-content:space-between;flex-wrap:wrap;gap:8px">
-      <div><b style="font-size:16px">${esc(S.user.name)}</b><div class="tiny muted">${esc(S.user.shop_id)} · 接单后按「制作 → 待取餐 → 完成」推进</div></div>
+      <div><b style="font-size:16px">${esc(S.user.name)}</b><div class="tiny muted">${esc(S.user.shop_id)} · 接单 → 制作 → 出餐完成，出餐后由骑手送到宿舍楼下</div></div>
       <div class="row gap-8"><button class="btn btn-sm" data-act="m-refresh">刷新</button></div>
     </div>
     <div class="mstats">${stats}</div>
     <div class="row mb-12" style="justify-content:space-between;flex-wrap:wrap;gap:8px">
       <div class="week-tabs" style="margin:0">${tabBtn('queue', '待处理')}${tabBtn('done', '已完成')}${tabBtn('all', '全部')}</div>
-      <div class="tiny muted">每 6 秒自动刷新 · 共 ${orders.length} 单</div>
+      <div class="tiny muted">每 6 秒自动刷新 · 共 ${orders.length} 单 · 配送中 ${st.delivering ?? 0} 单</div>
     </div>
     <div class="queue">${cards || '<div class="card card-pad empty">当前没有需要处理的订单。</div>'}</div>
     <div class="card mt-20"><div class="card-h"><h3>菜品上下架</h3><span class="sub">下架后不会进入方案候选</span></div>
@@ -714,18 +960,136 @@ async function renderMerchant() {
         <nav class="nav"><button class="on"><span class="ic">单</span>订单与出餐</button></nav>
         <div class="user"><div class="nm">${esc(S.user.name)}</div><div class="id">${esc(S.user.shop_id)}</div>
           <div class="act"><button data-act="logout">退出登录</button></div></div>
-        <div class="side-note">学生下单后进入待接单<br>接单 → 制作 → 待取餐 → 完成</div>
+        <div class="side-note">学生下单 → 接单 → 制作<br>出餐完成 → 骑手接单配送<br>商家不再负责送达</div>
       </aside>
       <div class="main">
         <div class="topbar"><div><h2>商家工作台</h2><div class="crumb">订单、出餐与菜品管理</div></div><div class="grow"></div>
-          <div class="meta"><span class="chip ${st.pending ? 'warn' : 'ok'}">${st.pending ? st.pending + ' 单待接' : '暂无待接单'}</span></div></div>
+          <div class="meta"><span class="chip ${st.pending ? 'warn' : 'ok'}">${st.pending ? st.pending + ' 单待接' : '暂无待接单'}</span>
+          <span class="chip ${st.waiting_rider ? 'brand' : ''}">${st.waiting_rider ? st.waiting_rider + ' 单等骑手' : '无待取餐'}</span></div></div>
         <div class="view view-wide">${content}</div>
       </div>
     </div>`;
   } else {
     $('#root').innerHTML = `<div class="view center" style="padding-top:18vh"><div class="spinner"></div><div class="mt-12 muted">正在加载工作台…</div></div>`;
   }
+  markEnter($('#root .view'), 'merchant-' + tab);
   startTimer(async () => { await loadMerchant(); renderMerchant(); }, 6000);
+}
+
+/* ============================================================ 骑手端 */
+async function loadRider() {
+  const [st, od] = await Promise.all([tryApi('/api/rider/stats'), tryApi('/api/rider/orders')]);
+  if (st) S.rider.stats = st.stats;
+  if (od) {
+    S.rider.available = od.available || [];
+    S.rider.active = od.active || [];
+    S.rider.done = od.done || [];
+  }
+}
+
+function riderOrderById(id) {
+  return [...(S.rider.available || []), ...(S.rider.active || []), ...(S.rider.done || [])]
+    .find((o) => o.id === id);
+}
+
+function riderAddr(o, big) {
+  return `<div class="${big ? 'rider-addr' : 'qaddr'}"><span class="addr-ic">楼</span>
+    <b>${esc(o.address || '未填地址')}</b>
+    ${o.phone_tail ? `<span class="tiny muted">尾号 ${esc(o.phone_tail)}</span>` : ''}</div>`;
+}
+
+async function renderRider() {
+  if (!S.rider.stats) await loadRider();
+  const st = S.rider.stats || {};
+  const tab = S.rider.tab || 'available';
+  const groups = { available: S.rider.available || [], active: S.rider.active || [], done: S.rider.done || [] };
+  const list = groups[tab] || [];
+
+  const stats = [
+    ['待抢单', st.available ?? 0, '单'], ['配送中', st.active ?? 0, '单'],
+    ['今日送达', st.today_done ?? 0, '单'], ['今日配送费', '¥' + num(st.today_income, 1), ''],
+    ['平均送达', st.avg_deliver_min == null ? '—' : (st.avg_deliver_min < 1 ? '<1 分钟' : st.avg_deliver_min + ' 分钟'), ''],
+  ].map(([k, v, u], i) => `<div class="mstat ${i === 0 && st.available ? 'hot' : ''}"><div class="k">${k}</div><div class="v">${v}<small>${u}</small></div></div>`).join('');
+
+  const cards = list.map((o) => {
+    const items = (o.items || []).map((i) => `<span class="oid-chip">${esc(i.name)}${i.window ? ' · ' + esc(i.window) : ''}</span>`).join('');
+    if (tab === 'available') {
+      return `<div class="qcard urgent rider-card">
+        <div><div class="qid">${esc(o.id)}</div><div class="qmeal">${esc(o.meal)} · ${esc(o.canteen)}</div></div>
+        <div class="grow">
+          ${riderAddr(o, false)}
+          <div class="row gap-6 wrap mt-4">${items}</div>
+          <div class="tiny muted mt-4">取餐码 ${esc(o.pickup_code)} · ${esc(o.created_at)} 出餐${o.note ? ' · 备注：' + esc(o.note) : ''}</div>
+        </div>
+        <div class="rider-pay"><b>¥${num(o.delivery_fee, 1)}</b><span>配送费</span></div>
+        <button class="btn btn-primary btn-sm" data-act="r-accept" data-id="${o.id}">接单</button>
+      </div>`;
+    }
+    if (tab === 'active') {
+      return `<div class="qcard rider-card">
+        <div><div class="qid">${esc(o.id)}</div><div class="qmeal">${esc(o.meal)} · ${esc(o.canteen)}</div></div>
+        <div class="grow">
+          ${riderAddr(o, true)}
+          <div class="tiny muted mt-4">${statusChip(o.status)} 取餐码 ${esc(o.pickup_code)} · ${esc(o.timeline.length ? o.timeline[o.timeline.length - 1].text : '')}</div>
+        </div>
+        <div class="rider-pay"><b>¥${num(o.delivery_fee, 1)}</b><span>配送费</span></div>
+        <div class="row gap-8">
+          ${o.status === 'rider_taken' ? `<button class="btn btn-primary btn-sm" data-act="r-pickup" data-id="${o.id}">已取餐，开始配送</button>` : ''}
+          ${o.status === 'picked' ? `<button class="btn btn-primary btn-sm" data-act="r-deliver" data-id="${o.id}">确认送达楼下</button>` : ''}
+          <button class="btn btn-sm btn-ghost" data-act="r-detail" data-id="${o.id}">时间线</button>
+        </div>
+      </div>`;
+    }
+    return `<div class="qcard rider-card done">
+      <div><div class="qid">${esc(o.id)}</div><div class="qmeal">${esc(o.meal)} · ${esc(o.canteen)}</div></div>
+      <div class="grow">${riderAddr(o, false)}
+        <div class="tiny muted mt-4">送达时间 ${esc(o.updated_at)} · 取餐码 ${esc(o.pickup_code)}</div></div>
+      <div class="rider-pay"><b>¥${num(o.delivery_fee, 1)}</b><span>配送费</span></div>
+      <button class="btn btn-sm btn-ghost" data-act="r-detail" data-id="${o.id}">时间线</button>
+    </div>`;
+  }).join('');
+
+  const tabBtn = (k, label) => `<button class="week-tab ${tab === k ? 'on' : ''}" data-act="r-tab" data-tab="${k}">${label}${k === 'available' && st.available ? ` · ${st.available}` : (k === 'active' && st.active ? ` · ${st.active}` : '')}</button>`;
+  const empty = { available: '暂时没有可抢的订单，等商家出餐后这里会出现。', active: '没有正在配送的订单。', done: '还没有送达记录。' }[tab];
+
+  const content = `
+    <div class="rider-hero">
+      <div>
+        <div class="k">RIDER · ${esc(S.user.sid)}</div>
+        <h1>出餐了就<em>抢单</em>，送到楼下再点送达。</h1>
+        <p>配送范围：学苑1–5号楼、紫藤1–6号楼。每单配送费 ¥${num((S.meta && S.meta.delivery_fee) || 2, 1)}，只送到楼栋门口，不送上楼。</p>
+      </div>
+      <div class="rider-badge"><span class="logo" style="width:34px;height:34px;border-radius:10px;font-size:14px">骑</span>
+        <div><b>${esc(S.user.name)}</b><div class="tiny muted">${esc(S.user.sid)} · 今日 ¥${num(st.today_income, 1)}</div></div></div>
+    </div>
+    <div class="mstats">${stats}</div>
+    <div class="row mb-12" style="justify-content:space-between;flex-wrap:wrap;gap:8px">
+      <div class="week-tabs" style="margin:0">${tabBtn('available', '待抢单')}${tabBtn('active', '配送中')}${tabBtn('done', '已完成')}</div>
+      <div class="row gap-8"><button class="btn btn-sm" data-act="r-refresh">刷新</button>
+        <span class="tiny muted" style="align-self:center">每 6 秒自动刷新</span></div>
+    </div>
+    <div class="queue">${cards || `<div class="card card-pad empty">${esc(empty)}</div>`}</div>`;
+
+  $('#root').innerHTML = `
+  <div class="shell">
+    <aside class="side">
+      <div class="brand"><span class="logo" style="width:30px;height:30px;border-radius:9px;font-size:13px">骑</span>
+        <span>骑手工作台<small>${esc(S.user.name)}</small></span></div>
+      <nav class="nav"><button class="on"><span class="ic">送</span>抢单与配送${st.available ? `<span class="tag warn" style="margin-left:auto">${st.available}</span>` : ''}</button></nav>
+      <div class="user"><div class="nm">${esc(S.user.name)}</div><div class="id">${esc(S.user.sid)} · 校园配送</div>
+        <div class="act"><button data-act="logout">退出登录</button></div></div>
+      <div class="side-note">商家出餐后抢单<br>到店取餐 → 送到宿舍楼下<br>当面核对取餐码再点送达</div>
+    </aside>
+    <div class="main">
+      <div class="topbar"><div><h2>骑手工作台</h2><div class="crumb">抢单 · 取餐 · 送达宿舍楼下</div></div>
+        <div class="grow"></div><div class="meta">
+          <span class="chip ${st.available ? 'warn' : 'ok'}">${st.available ? st.available + ' 单可抢' : '暂无可抢单'}</span>
+          <span class="chip ${st.active ? 'purple' : ''}">${st.active ? st.active + ' 单配送中' : '无配送中'}</span></div></div>
+      <div class="view view-wide">${content}</div>
+    </div>
+  </div>`;
+  markEnter($('#root .view'), 'rider-' + tab);
+  startTimer(async () => { await loadRider(); renderRider(); }, 6000);
 }
 
 /* ============================================================ 事件总线 */
@@ -742,7 +1106,7 @@ document.addEventListener('click', async (e) => {
   try {
     if (act === 'modal-close') return closeModal();
     if (act === 'nav') return go('#/app/' + t.dataset.page);
-    if (act === 'logout') { await tryApi('/api/auth/logout', {}, 'POST'); S.user = null; S.profile = null; S.plan = null; S.orders = []; location.hash = '#/login'; render(); return; }
+    if (act === 'logout') { await tryApi('/api/auth/logout', {}, 'POST'); S.user = null; S.profile = null; S.plan = null; S.orders = []; S.rider = { tab: 'available', stats: null, available: [], active: [], done: [] }; location.hash = '#/login'; render(); return; }
     if (act === 'open-settings') return openSettings();
 
     /* 问卷 */
@@ -780,9 +1144,9 @@ document.addEventListener('click', async (e) => {
     if (act === 'order') return orderModal(meal);
     if (act === 'review') {
       if (S.busy) return; S.busy = true;
-      t.disabled = true; t.textContent = '生成中…';
+      t.disabled = true; t.textContent = '生成中…'; setThinking(t);
       const d = await api('/api/ai/plan-review', { plan_id: S.plan.id });
-      S.review = d.review; S.busy = false; renderPlan();
+      S.review = d.review; S.review.fresh = true; S.busy = false; renderPlan();
       if (S.review.error) toast('大模型调用失败，已回退规则摘要', 'err');
       return;
     }
@@ -798,10 +1162,18 @@ document.addEventListener('click', async (e) => {
     }
     if (act === 'order-confirm') {
       const note = ($('#order-note') || {}).value || '';
-      const d = await api('/api/orders', { plan_id: S.plan.id, meal, note });
+      const building = ($('#order-building') || {}).value || '';
+      const room = (($('#order-room') || {}).value || '').trim();
+      const phone = (($('#order-phone') || {}).value || '').trim();
+      if (!/^\d{1,5}$/.test(room)) return toast('请填写房间号，例如 412', 'err');
+      if (phone && !/^\d{1,4}$/.test(phone)) return toast('手机尾号需为 1–4 位数字', 'err');
+      const d = await api('/api/orders', { plan_id: S.plan.id, meal, note, building, room, phone_tail: phone });
       closeModal();
       S.orders = (await tryApi('/api/orders')).orders || S.orders;
-      toast('下单成功，等待商家接单', 'ok');
+      S.user.dorm = building;
+      if (phone) S.user.phone_tail = phone;
+      toast('下单成功：出餐后骑手送到 ' + building + ' 楼下', 'ok');
+      confetti();
       go('#/app/orders'); return;
     }
     if (act === 'cancel-order') {
@@ -828,7 +1200,7 @@ document.addEventListener('click', async (e) => {
       await api('/api/fitness/checkin', { plan_id: S.plan.id, week, day, rpe });
       const rep = await tryApi('/api/fitness/report');
       if (rep) { S.report = rep.report; S.checkins = rep.checkins || []; }
-      toast('打卡成功', 'ok'); renderFitness(); return;
+      toast('打卡成功', 'ok'); confetti(window.innerWidth * 0.5, 150, 24); renderFitness(); return;
     }
     if (act === 'coach-ask') {
       const q = ($('#coach-q') || {}).value || '';
@@ -855,7 +1227,8 @@ document.addEventListener('click', async (e) => {
     if (act === 'm-refresh') { await loadMerchant(); return renderMerchant(); }
     if (act === 'm-advance') {
       const d = await api(`/api/merchant/orders/${t.dataset.id}/advance`, { action: 'next' });
-      toast('订单状态：' + (STATUS[d.order.status] || [d.order.status])[0], 'ok');
+      const label = (STATUS[d.order.status] || [d.order.status])[0];
+      toast('订单状态：' + label + (d.order.status === 'ready' ? '，等待骑手接单' : ''), 'ok');
       await loadMerchant(); return renderMerchant();
     }
     if (act === 'm-cancel') {
@@ -867,6 +1240,33 @@ document.addEventListener('click', async (e) => {
       const next = t.dataset.status === 'on' ? 'off' : 'on';
       await api(`/api/merchant/dishes/${t.dataset.id}`, { status: next });
       await loadMerchant(); return renderMerchant();
+    }
+
+    /* 骑手 */
+    if (act === 'r-tab') { S.rider.tab = t.dataset.tab; return renderRider(); }
+    if (act === 'r-refresh') { await loadRider(); return renderRider(); }
+    if (act === 'r-accept') {
+      const d = await api(`/api/rider/orders/${t.dataset.id}/accept`, {});
+      toast('接单成功，请到 ' + d.order.canteen + ' 取餐', 'ok');
+      S.rider.tab = 'active'; await loadRider(); return renderRider();
+    }
+    if (act === 'r-pickup') {
+      const d = await api(`/api/rider/orders/${t.dataset.id}/pickup`, {});
+      toast('已取餐，正在送往 ' + d.order.address, 'ok');
+      await loadRider(); return renderRider();
+    }
+    if (act === 'r-deliver') {
+      const o = riderOrderById(t.dataset.id) || {};
+      if (!confirm('确认已送到 ' + (o.address || '宿舍楼下') + ' 楼下？')) return;
+      const d = await api(`/api/rider/orders/${t.dataset.id}/deliver`, {});
+      toast('已送达，配送费 ¥' + num(d.order.delivery_fee, 1) + ' 已入账', 'ok');
+      confetti(window.innerWidth * 0.5, 150, 26);
+      await loadRider(); return renderRider();
+    }
+    if (act === 'r-detail') {
+      const o = riderOrderById(t.dataset.id);
+      if (o) openModal({ title: '配送时间线', sub: o.id + ' · ' + (o.address || ''), body: timelineHtml(o) });
+      return;
     }
 
     /* 设置 */
@@ -923,14 +1323,27 @@ function dayDetailHtml(d, week) {
 async function orderModal(meal) {
   const m = S.plan.meals[meal];
   if (!m || !m.available) return toast('这一餐没有可用方案', 'err');
+  const fee = Number((S.meta && S.meta.delivery_fee) || 2);
   const items = m.dishes.map((d) => `<div class="row" style="padding:5px 0;border-bottom:1px dashed var(--line-2)">
     <span style="flex:1">${esc(d.name)}<span class="tiny muted" style="margin-left:6px">${esc(d.window)}</span></span>
     <span class="mono">¥${num(d.price, 1)}</span></div>`).join('');
   openModal({
-    title: `确认下单 · ${meal}`, sub: `${S.plan.canteen} · 模拟支付`, body: `
-      <div class="tiny muted mb-8">下单后由 ${esc(S.plan.canteen)} 商家接单，出餐后凭取餐码到窗口取餐。</div>
-      ${items}
-      <div class="row mt-12"><span class="grow">合计</span><b style="font-size:18px">¥${num(m.price, 1)}</b></div>
+    title: `确认下单 · ${meal}`, sub: `${S.plan.canteen} · 送到宿舍楼下 · 模拟支付`, body: `
+      <div class="addr-box">
+        <div class="addr-title"><span class="addr-ic">楼</span><b>送到哪栋宿舍楼下</b></div>
+        <div class="grid-2 mt-8">
+          <div class="field"><label>楼栋</label><select class="input" id="order-building">${dormOptions(defaultBuilding())}</select></div>
+          <div class="field"><label>房间号</label><input class="input" id="order-room" inputmode="numeric" maxlength="5" value="${esc(lastRoom())}" placeholder="例如 412"></div>
+        </div>
+        <div class="field mt-8"><label>手机尾号（送达核对，选填）</label><input class="input" id="order-phone" inputmode="numeric" maxlength="4" value="${esc((S.user && S.user.phone_tail) || '')}" placeholder="例如 8899"></div>
+        <div class="tiny muted">骑手会送到楼栋门口，请到楼下取餐；送达时和骑手核对取餐码。</div>
+      </div>
+      <div class="mt-12">${items}</div>
+      <div class="fee-box mt-12">
+        <div class="row"><span class="grow">菜品</span><span>¥${num(m.price, 1)}</span></div>
+        <div class="row"><span class="grow">配送费</span><span>¥${num(fee, 1)}</span></div>
+        <div class="row fee-total"><span class="grow">合计</span><b>¥${num(Number(m.price) + fee, 1)}</b></div>
+      </div>
       <div class="field mt-12"><label>备注（选填）</label><input class="input" id="order-note" maxlength="60" placeholder="例如：少放盐、不要香菜"></div>`,
     foot: `<button class="btn" data-act="modal-close">取消</button><button class="btn btn-primary" data-act="order-confirm" data-meal="${meal}">确认下单（模拟支付）</button>`,
   });
@@ -1024,7 +1437,7 @@ function fillDemoQuiz() {
     activity: '轻度（偶尔走动）', exercise: '1–2 次', regular: '一般',
     sleep: '一般，偶尔熬夜', temperature: '都还好', energy: '一般',
     goal: '减脂（降体重降体脂）', taste: '清淡', avoid: ['香菜'],
-    budget: '12', canteen: '楠苑', dorm: '楠苑3号楼412', phone_tail: '8899',
+    budget: '12', canteen: '楠苑', dorm: '学苑3号楼', phone_tail: '8899',
   };
 }
 
@@ -1046,6 +1459,7 @@ async function boot() {
   }
   if (!S.user) { location.hash = '#/login'; renderLogin(); }
   else if (S.user.role === 'merchant') { await loadMerchant(); location.hash = '#/merchant'; renderMerchant(); }
+  else if (S.user.role === 'rider') { await loadRider(); location.hash = '#/rider'; renderRider(); }
   else if (!S.profile) { location.hash = '#/quiz'; loadQuiz(); }
   else {
     const h = location.hash || '';
@@ -1054,4 +1468,5 @@ async function boot() {
   }
 }
 
+initMotion();
 boot();

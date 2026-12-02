@@ -2,6 +2,7 @@
 """账号与会话：注册、登录、Cookie 会话。"""
 
 import datetime
+import re
 
 from . import config, db
 from .security import hash_password, new_token, verify_password
@@ -23,6 +24,10 @@ def register(sid, name, password, dorm="", phone_tail=""):
         return None, "学号需为 6–16 位数字"
     if len(password) < 6:
         return None, "密码至少 6 位"
+    if dorm and dorm not in config.DORM_BUILDINGS:
+        return None, "宿舍楼请从学苑1–5号楼 / 紫藤1–6号楼中选择"
+    if phone_tail and not re.fullmatch(r"\d{1,4}", phone_tail):
+        return None, "手机号后四位需为 1–4 位数字"
     if db.q1("SELECT 1 FROM users WHERE sid=?", (sid,)):
         return None, "该学号已注册，请直接登录"
     h, salt = hash_password(password)

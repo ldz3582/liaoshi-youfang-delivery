@@ -127,7 +127,10 @@ class Handler(BaseHTTPRequestHandler):
                                  dish_count=len(raw["dishes"]), source=raw["meta"]["source"],
                                  disclaimer=raw["meta"]["disclaimer"],
                                  demo_students=[{"sid": s["sid"], "name": s["name"]} for s in config.DEMO_STUDENTS],
-                                 demo_merchants=[{"sid": m["sid"], "name": m["name"]} for m in config.DEMO_MERCHANTS]))
+                                 demo_merchants=[{"sid": m["sid"], "name": m["name"]} for m in config.DEMO_MERCHANTS],
+                                 demo_riders=[{"sid": r["sid"], "name": r["name"]} for r in config.DEMO_RIDERS],
+                                 dorm_groups=config.DORM_GROUPS, dorm_buildings=config.DORM_BUILDINGS,
+                                 delivery_fee=config.DELIVERY_FEE))
         if path == "/api/quiz":
             return self._json(ok(questions=QUESTIONS, canteens=config.CANTEENS))
         if path == "/api/settings/llm":
@@ -155,11 +158,20 @@ class Handler(BaseHTTPRequestHandler):
         m = re.match(r"^/api/orders/([A-Za-z0-9]+)$", path)
         if m:
             o = order_service.get(m.group(1))
-            if not o or (me["role"] == "student" and o["user_id"] != me["id"]):
+            if not o or not self._can_view_order(me, o):
                 return self._json(err("订单不存在", 404))
             return self._json(ok(order=o))
         if path == "/api/orders":
             return self._json(ok(orders=order_service.for_user(me["id"])))
+
+        if path.startswith("/api/rider/"):
+            if me["role"] != "rider":
+                return self._json(err("需要骑手账号", 403))
+            if path == "/api/rider/orders":
+                return self._json(ok(**order_service.for_rider(me["id"])))
+            if path == "/api/rider/stats":
+                return self._json(ok(stats=order_service.rider_stats(me["id"])))
+            return self._json(err("接口不存在", 404))
 
         if path.startswith("/api/merchant/"):
             if me["role"] != "merchant":
@@ -191,6 +203,18 @@ class Handler(BaseHTTPRequestHandler):
             return self._json(ok(report=fitness.report(plan["fitness"], checkins),
                                  checkins=checkins, plan_id=plan["id"]))
         return self._json(err("接口不存在", 404))
+
+    @staticmethod
+    def _can_view_order(user, order):
+        role = user["role"]
+        if role == "student":
+            return order["user_id"] == user["id"]
+        if role == "merchant":
+            return order["shop_id"] == user.get("shop_id")
+        if role == "rider":
+            return ((order["rider_id"] in (None, 0) and order["status"] == "ready")
+                    or order["rider_id"] == user["id"])
+        return False
 
     @staticmethod
     def _canteen_of(user):
@@ -306,7 +330,9 @@ class Handler(BaseHTTPRequestHandler):
             plan = plan_service.get_plan(body.get("plan_id"), me["id"])
             if not plan:
                 return self._json(err("方案不存在", 404))
-            o, msg = order_service.create(me, plan, body.get("meal"), body.get("note", ""))
+            o, msg = order_service.create(me, plan, body.get("meal"), body.get("note", ""),
+                                          body.get("building", ""), body.get("room", ""),
+                                          body.get("phone_tail", ""))
             if not o:
                 return self._json(err(msg, 409))
             return self._json(ok(order=o))
@@ -317,6 +343,19 @@ class Handler(BaseHTTPRequestHandler):
             if not o:
                 return self._json(err(msg, 403))
             return self._json(ok(order=o))
+
+        if path.startswith("/api/rider/"):
+            if me["role"] != "rider":
+                return self._json(err("需要骑手账号", 403))
+            m = re.match(r"^/api/rider/orders/([A-Za-z0-9]+)/(accept|pickup|deliver)$", path)
+            if m:
+                fn = {"accept": order_service.rider_accept, "pickup": order_service.rider_pickup,
+                      "deliver": order_service.rider_deliver}[m.group(2)]
+                o, msg = fn(m.group(1), me)
+                if not o:
+                    return self._json(err(msg, 409))
+                return self._json(ok(order=o))
+            return self._json(err("接口不存在", 404))
 
         if path.startswith("/api/merchant/"):
             if me["role"] != "merchant":
@@ -358,6 +397,7 @@ class Handler(BaseHTTPRequestHandler):
                 "goal": parsed["goal"], "budget": parsed["budget"], "canteen": parsed["canteen"],
                 "_cheat_meal": (parsed.get("meal") or "") if parsed.get("cheat") else "",
                 "_craving": list(parsed.get("craving") or []),
+                "_spicy_want": bool(parsed.get("spicy_want")),
                 "_spicy": parsed["max_spicy"],
                 "avoid": list(dict.fromkeys((base.get("avoid") or []) + parsed.get("avoid", []))),
                 "_weight": float((p["answers"] or {}).get("weight") or 65),
@@ -459,11 +499,12 @@ def main(argv=None):
     url = f"http://{args.host}:{args.port}"
     print("═" * 64)
     print("  聊食有方 · 校园体质 · 三餐 · 健身智能体")
-    print("  三 Agent 协同（检索 → 搭配 → 评析）· 学生端 + 商家端")
+    print("  三 Agent 协同（检索 → 搭配 → 评析）· 学生端 + 商家端 + 骑手端")
     print("═" * 64)
     print(f"  打开浏览器访问：{url}")
     print("  学生演示账号：20240001 / 123456")
     print("  商家演示账号：ny001 / 123456（楠苑）")
+    print("  骑手演示账号：rider001 / 123456（送到学苑/紫藤宿舍楼下）")
     print("  按 Ctrl+C 停止")
     print("═" * 64)
     try:

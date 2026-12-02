@@ -97,6 +97,7 @@ class Constraints:
     vegetarian: bool = False
     veg_level: str = ""            # "" / "蛋奶素" / "全素"
     max_spicy: int = 3           # 3 = 不限辣度
+    spicy_want: bool = False     # 明确说想吃辣（不是"不限"，而是"我要辣"）
     cheat: bool = False          # 这一餐是放纵餐/欺骗餐（热量带上调、允许油炸）
     light: bool = False          # 这一餐要清淡（放纵餐之后的补偿餐：热量带下调、禁油炸）
     craving: list = field(default_factory=list)  # 明确点名想吃的（炸鸡/汉堡/奶茶…）

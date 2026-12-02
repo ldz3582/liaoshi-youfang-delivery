@@ -83,6 +83,10 @@ def parse_request(text, profile):
         fallback["error"] = err or "模型未返回可用 JSON"
         return fallback
     merged = _merge_parsed(data, profile)
+    # 模型漏掉的辣度偏好，用规则解析兜底（确定性规则优先级更低，但不能丢）
+    merged["spicy_want"] = bool(merged.get("spicy_want")) or bool(fallback.get("spicy_want"))
+    merged["cheat"] = bool(merged.get("cheat")) or bool(fallback.get("cheat"))
+    merged["craving"] = list(merged.get("craving") or fallback.get("craving") or [])
     merged["source"] = "llm"
     merged["raw"] = text
     if not merged.get("reply"):
@@ -99,6 +103,7 @@ def _rule_parse(text, profile):
         "budget": float(c.budget or profile.get("budget") or 12),
         "canteen": c.canteen if c.canteen in CANTEENS else (profile.get("canteen") or "楠苑"),
         "max_spicy": int(c.max_spicy),
+        "spicy_want": bool(c.spicy_want),
         "avoid": avoid,
         "cheat": bool(c.cheat),
         "light": bool(c.light),
@@ -139,6 +144,7 @@ def _merge_parsed(data, profile):
         craving = [craving]
     return {"meal": meal, "goal": goal, "budget": max(5.0, min(50.0, budget)),
             "canteen": canteen, "max_spicy": max(0, min(3, spicy)), "avoid": avoid,
+            "spicy_want": bool(data.get("spicy_want")),
             "cheat": bool(data.get("cheat")), "light": bool(data.get("light")),
             "craving": [str(x)[:20] for x in craving][:5],
             "reply": str(data.get("reply") or "")[:40]}

@@ -9,6 +9,8 @@
 
 import datetime
 
+from . import config
+
 QUESTIONS = [
     {"id": "sex", "q": "你的性别", "type": "single", "options": ["男", "女"],
      "hint": "用于计算基础代谢"},
@@ -39,8 +41,9 @@ QUESTIONS = [
     {"id": "budget", "q": "每餐预算（元）", "type": "number", "min": 5, "max": 50,
      "hint": "例如 12", "unit": "元"},
     {"id": "canteen", "q": "最常去的食堂", "type": "single", "options": ["楠苑", "雅苑", "湖苑"]},
-    {"id": "dorm", "q": "宿舍楼栋与房间（用于取餐提醒）", "type": "text",
-     "hint": "例如 楠苑3号楼412"},
+    {"id": "dorm", "q": "你的宿舍楼（外卖送到楼下）", "type": "single",
+     "options": config.DORM_BUILDINGS,
+     "hint": "学苑1–5号楼 / 紫藤1–6号楼，下单时再填房间号"},
     {"id": "phone_tail", "q": "手机号后四位（取餐核对用）", "type": "text",
      "hint": "例如 8899"},
 ]

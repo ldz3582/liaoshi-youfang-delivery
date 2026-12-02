@@ -24,7 +24,7 @@ ANS = {
     "activity": "轻度（偶尔走动）", "exercise": "1–2 次", "regular": "一般",
     "sleep": "一般，偶尔熬夜", "temperature": "都还好", "energy": "一般",
     "goal": "减脂（降体重降体脂）", "taste": "清淡", "avoid": ["香菜"],
-    "budget": "12", "canteen": "楠苑", "dorm": "楠苑3号楼412", "phone_tail": "8899",
+    "budget": "12", "canteen": "楠苑", "dorm": "学苑3号楼", "phone_tail": "8899",
 }
 
 
@@ -137,11 +137,18 @@ class ApiTest(unittest.TestCase):
         plan = p["plan"]
         for meal in ("早餐", "午餐", "晚餐"):
             self.assertTrue(plan["meals"][meal]["available"])
-        status, o = c.call("POST", "/api/orders", {"plan_id": plan["id"], "meal": "午餐", "note": "少放盐"})
+        status, o = c.call("POST", "/api/orders", {"plan_id": plan["id"], "meal": "午餐", "note": "少放盐",
+                                                   "building": "学苑3号楼", "room": "412", "phone_tail": "8899"})
         self.assertEqual(status, 200, o)
         self.assertEqual(o["order"]["status"], "pending")
+        self.assertEqual(o["order"]["address"], "学苑3号楼 412室")
+        self.assertEqual(o["order"]["total"], round(o["order"]["amount"] + o["order"]["delivery_fee"], 1))
         status, dup = c.call("POST", "/api/orders", {"plan_id": plan["id"], "meal": "午餐"})
         self.assertEqual(status, 409)
+        # 不填配送地址不能下单
+        status, bad = c.call("POST", "/api/orders", {"plan_id": plan["id"], "meal": "晚餐"})
+        self.assertEqual(status, 409)
+        self.assertIn("宿舍楼", bad["error"])
 
         m = Client()
         m.login("ny001")
@@ -151,6 +158,24 @@ class ApiTest(unittest.TestCase):
         status, adv = m.call("POST", f"/api/merchant/orders/{o['order']['id']}/advance", {"action": "next"})
         self.assertEqual(status, 200, adv)
         self.assertEqual(adv["order"]["status"], "accepted")
+        for expect in ("cooking", "ready"):
+            status, adv = m.call("POST", f"/api/merchant/orders/{o['order']['id']}/advance", {"action": "next"})
+            self.assertEqual(status, 200, adv)
+            self.assertEqual(adv["order"]["status"], expect)
+        # 出餐后商家不能再推进，交给骑手
+        status, adv = m.call("POST", f"/api/merchant/orders/{o['order']['id']}/advance", {"action": "next"})
+        self.assertEqual(status, 403)
+
+        r = Client()
+        r.login("rider001")
+        status, ro = r.call("GET", "/api/rider/orders")
+        self.assertEqual(status, 200)
+        self.assertTrue(any(x["id"] == o["order"]["id"] for x in ro["available"]))
+        for action, expect in (("accept", "rider_taken"), ("pickup", "picked"), ("deliver", "done")):
+            status, d = r.call("POST", f"/api/rider/orders/{o['order']['id']}/{action}", {})
+            self.assertEqual(status, 200, d)
+            self.assertEqual(d["order"]["status"], expect)
+            self.assertEqual(d["order"]["rider_name"], "骑手 · 王师傅")
 
     def test_byok_end_to_end(self):
         c = Client()

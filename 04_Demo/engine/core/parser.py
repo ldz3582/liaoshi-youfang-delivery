@@ -42,6 +42,10 @@ CRAVING_WORDS = {
     "肉夹馍": "肉夹馍", "手抓饭": "手抓饭", "黄焖鸡": "黄焖鸡",
 }
 
+# 明确想吃辣（注意与"忌辣/清淡"互斥，靠 elif 顺序保证）
+SPICY_WANT_WORDS = ("吃辣", "想吃辣", "来点辣", "辣一点", "要辣", "无辣不欢",
+                    "越辣越好", "重辣", "变态辣", "麻辣", "香辣", "辣子", "辣的")
+
 # 清淡补偿餐
 LIGHT_WORDS = ("清淡", "轻食", "少油", "寡淡", "简单点", "沙拉", "白灼", "清蒸")
 
@@ -167,6 +171,9 @@ def parse_requirement(text):
         c.max_spicy = 1
     elif "中辣" in raw:
         c.max_spicy = 2
+    elif any(w in raw for w in SPICY_WANT_WORDS):
+        c.spicy_want = True
+        c.max_spicy = 3
 
     # ---------------------------------------------------------- 素食
     if any(w in raw for w in ("全素", "纯素", "严格素")):
@@ -229,7 +236,8 @@ def explain(c):
         ("目标", c.goal),
         ("食堂", c.canteen or "不限"),
         ("预算", f"{c.budget:.1f} 元"),
-        ("辣度上限", "不辣" if c.max_spicy == 0 else ("微辣" if c.max_spicy == 1 else ("中辣" if c.max_spicy == 2 else "不限"))),
+        ("辣度上限", ("不辣" if c.max_spicy == 0 else ("微辣" if c.max_spicy == 1 else ("中辣" if c.max_spicy == 2 else "不限")))
+                     + ("（想吃辣）" if c.spicy_want else "")),
         ("素食", c.veg_level or "否"),
         ("忌口", "、".join(c.avoid) if c.avoid else "无"),
         ("放纵餐", "是" + (f"（想吃：{'、'.join(c.craving)}）" if c.craving else "") if c.cheat

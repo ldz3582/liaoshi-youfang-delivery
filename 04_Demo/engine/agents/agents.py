@@ -92,6 +92,11 @@ class PlannerAgent:
                 if not self._feasible(plan, c, lo, hi, p_target, v_target, fried_limit):
                     continue
                 scored.append((self._score(plan, c, lo, hi, p_target, v_target) + bonus, plan))
+        if getattr(c, "spicy_want", False) and scored:
+            # 明确说想吃辣，就保证每餐至少一道带辣的；全都没辣时才退让
+            hot = [x for x in scored if any(d.spicy >= 1 for d in x[1].dishes)]
+            if hot:
+                scored = hot
         scored.sort(key=lambda x: -x[0])
         # 求解统计留在这里，叙述层与界面都要用（枚举了多少组、可行多少组）
         self.solve_stats = {"combos": combos, "feasible": len(scored)}
@@ -149,6 +154,10 @@ class PlannerAgent:
             score -= (0.8 - rate) * 6.0                      # 10元/20元 → -1.8
         elif rate > 0.98:
             score -= (rate - 0.98) * 3.0                     # 贴边凑单，轻微抑制
+        if getattr(c, "spicy_want", False):
+            hot = [d for d in plan.dishes if d.spicy >= 1]
+            score += 1.5 * len(hot)                       # 每道带辣的菜都算数
+            score += 0.8 * max([d.spicy for d in plan.dishes] or [0])   # 够辣再加一点
         if c.cheat and c.craving:
             score += 1.5 * sum(1 for d in plan.dishes
                                if any(k in d.name for k in c.craving))

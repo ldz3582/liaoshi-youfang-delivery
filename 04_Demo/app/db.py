@@ -54,9 +54,17 @@ CREATE TABLE IF NOT EXISTS orders(
   meal TEXT NOT NULL,
   items TEXT NOT NULL,
   amount REAL NOT NULL,
+  delivery_fee REAL NOT NULL DEFAULT 0,
   note TEXT DEFAULT '',
+  building TEXT DEFAULT '',
+  room TEXT DEFAULT '',
+  address TEXT DEFAULT '',
+  phone_tail TEXT DEFAULT '',
   pickup_code TEXT NOT NULL,
   status TEXT NOT NULL,
+  rider_id INTEGER,
+  rider_name TEXT DEFAULT '',
+  rider_phone TEXT DEFAULT '',
   created_at TEXT NOT NULL,
   updated_at TEXT NOT NULL,
   timeline TEXT NOT NULL
@@ -93,6 +101,32 @@ CREATE INDEX IF NOT EXISTS idx_orders_user ON orders(user_id, created_at);
 CREATE INDEX IF NOT EXISTS idx_orders_shop ON orders(shop_id, created_at);
 CREATE INDEX IF NOT EXISTS idx_plans_user ON plans(user_id, created_at);
 """
+
+# 旧库迁移：给 orders 补配送相关列（新库已包含，重复执行安全）
+ORDER_EXTRA_COLUMNS = [
+    ("delivery_fee", "REAL NOT NULL DEFAULT 0"),
+    ("building", "TEXT DEFAULT ''"),
+    ("room", "TEXT DEFAULT ''"),
+    ("address", "TEXT DEFAULT ''"),
+    ("phone_tail", "TEXT DEFAULT ''"),
+    ("rider_id", "INTEGER"),
+    ("rider_name", "TEXT DEFAULT ''"),
+    ("rider_phone", "TEXT DEFAULT ''"),
+]
+
+
+def _migrate(conn):
+    cols = {r["name"] for r in conn.execute("PRAGMA table_info(orders)")}
+    for name, decl in ORDER_EXTRA_COLUMNS:
+        if name not in cols:
+            conn.execute(f"ALTER TABLE orders ADD COLUMN {name} {decl}")
+    conn.execute("CREATE INDEX IF NOT EXISTS idx_orders_rider ON orders(rider_id, updated_at)")
+    # 旧演示订单没有收货地址：统一补到学苑3号楼下，保证骑手端能直接演示
+    # （新订单一定有地址，所以这个条件只会命中历史数据）
+    conn.execute(
+        "UPDATE orders SET delivery_fee=?, building=?, room=?, address=?, phone_tail=?"
+        " WHERE address IS NULL OR address=''",
+        (config.DELIVERY_FEE, "学苑3号楼", "412", "学苑3号楼 412室", "8899"))
 
 
 def connect():
@@ -135,6 +169,7 @@ def init():
 
     with tx() as conn:
         conn.executescript(SCHEMA)
+        _migrate(conn)
 
         # 食堂档口（按食堂建商家账号，一个食堂一个商家）
         for c in config.CANTEENS:
@@ -146,13 +181,17 @@ def init():
             )
 
         for u in config.DEMO_STUDENTS:
-            if not conn.execute("SELECT 1 FROM users WHERE sid=?", (u["sid"],)).fetchone():
+            row = conn.execute("SELECT dorm FROM users WHERE sid=?", (u["sid"],)).fetchone()
+            if not row:
                 h, salt = hash_password(u["password"])
                 conn.execute(
                     "INSERT INTO users(sid,name,role,password_hash,salt,dorm,phone_tail,created_at)"
                     " VALUES(?,?,?,?,?,?,?,datetime('now','localtime'))",
                     (u["sid"], u["name"], "student", h, salt, u["dorm"], u["phone_tail"]),
                 )
+            elif row["dorm"] not in config.DORM_BUILDINGS:
+                # 旧版演示宿舍（如「楠苑3号楼412」）已不在配送范围，迁移到新楼栋
+                conn.execute("UPDATE users SET dorm=? WHERE sid=?", (u["dorm"], u["sid"]))
 
         for m in config.DEMO_MERCHANTS:
             if not conn.execute("SELECT 1 FROM users WHERE sid=?", (m["sid"],)).fetchone():
@@ -161,6 +200,16 @@ def init():
                     "INSERT INTO users(sid,name,role,password_hash,salt,shop_id,created_at)"
                     " VALUES(?,?,?,?,?,?,datetime('now','localtime'))",
                     (m["sid"], m["name"], "merchant", h, salt, m["shop_id"]),
+                )
+
+        # 骑手账号：出餐后由骑手接单，送到宿舍楼下
+        for r in config.DEMO_RIDERS:
+            if not conn.execute("SELECT 1 FROM users WHERE sid=?", (r["sid"],)).fetchone():
+                h, salt = hash_password(r["password"])
+                conn.execute(
+                    "INSERT INTO users(sid,name,role,password_hash,salt,phone_tail,created_at)"
+                    " VALUES(?,?,?,?,?,?,datetime('now','localtime'))",
+                    (r["sid"], r["name"], "rider", h, salt, r["phone_tail"]),
                 )
 
         # 菜品状态：默认全部可售

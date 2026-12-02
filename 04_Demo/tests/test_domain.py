@@ -17,7 +17,7 @@ ANS = {
     "activity": "轻度（偶尔走动）", "exercise": "1–2 次", "regular": "一般",
     "sleep": "一般，偶尔熬夜", "temperature": "都还好", "energy": "一般",
     "goal": "减脂（降体重降体脂）", "taste": "清淡", "avoid": ["香菜"],
-    "budget": "12", "canteen": "楠苑", "dorm": "楠苑3号楼412", "phone_tail": "8899",
+    "budget": "12", "canteen": "楠苑", "dorm": "学苑3号楼", "phone_tail": "8899",
 }
 
 
@@ -210,11 +210,14 @@ class OrderTest(unittest.TestCase):
     def setUpClass(cls):
         cls.ny, _ = auth.login("ny001", "123456")
         cls.hy, _ = auth.login("hy001", "123456")
+        cls.rider, _ = auth.login("rider001", "123456")
+        cls.rider2, _ = auth.login("rider002", "123456")
 
     def new_order(self, meal="午餐"):
         """每个用例用独立学生与方案，避免进行中订单互相干扰。"""
         student, plan, _ = make_plan()
-        o, msg = order_service.create(student, plan, meal, "少放盐")
+        o, msg = order_service.create(student, plan, meal, "少放盐",
+                                      building="学苑3号楼", room="412", phone_tail="8899")
         self.assertIsNotNone(o, msg)
         return o, student, plan
 
@@ -222,9 +225,20 @@ class OrderTest(unittest.TestCase):
         o, student, plan = self.new_order("早餐")
         self.assertEqual(o["status"], "pending")
         self.assertEqual(len(o["pickup_code"]), 4)
+        self.assertEqual(o["address"], "学苑3号楼 412室")
+        self.assertEqual(o["delivery_fee"], config.DELIVERY_FEE)
+        self.assertEqual(o["total"], round(o["amount"] + config.DELIVERY_FEE, 1))
         o2, msg = order_service.create(student, plan, "早餐")
         self.assertIsNone(o2)
         self.assertIn("重复", msg)
+        # 配送地址是必填项：没选楼栋或房间号不合法都拒绝
+        s2, p2, _ = make_plan()
+        o3, msg = order_service.create(s2, p2, "午餐")
+        self.assertIsNone(o3)
+        self.assertIn("宿舍楼", msg)
+        o4, msg = order_service.create(s2, p2, "午餐", building="学苑3号楼", room="abc")
+        self.assertIsNone(o4)
+        self.assertIn("房间号", msg)
 
     def test_student_cannot_advance(self):
         o, student, _ = self.new_order("午餐")
@@ -233,12 +247,35 @@ class OrderTest(unittest.TestCase):
         self.assertIn("商家", msg)
 
     def test_merchant_full_flow(self):
+        """出餐前由商家推进，出餐后由骑手接单、取餐、送达。"""
         o, _, _ = self.new_order("晚餐")
-        for _ in range(4):
+        for expect in ("accepted", "cooking", "ready"):
             o, msg = order_service.advance(o["id"], self.ny, "next")
             self.assertIsNotNone(o, msg)
+            self.assertEqual(o["status"], expect)
+        # 出餐后商家不能再推进
+        o2, msg = order_service.advance(o["id"], self.ny, "next")
+        self.assertIsNone(o2)
+        self.assertIn("骑手", msg)
+
+        o, msg = order_service.rider_accept(o["id"], self.rider)
+        self.assertIsNotNone(o, msg)
+        self.assertEqual(o["status"], "rider_taken")
+        self.assertEqual(o["rider_id"], self.rider["id"])
+        # 同一单不能被第二个骑手抢走
+        o2, msg = order_service.rider_accept(o["id"], self.rider2)
+        self.assertIsNone(o2)
+        self.assertIn("其他骑手", msg)
+        # 未取餐不能直接送达
+        o2, msg = order_service.rider_deliver(o["id"], self.rider)
+        self.assertIsNone(o2)
+        o, msg = order_service.rider_pickup(o["id"], self.rider)
+        self.assertIsNotNone(o, msg)
+        self.assertEqual(o["status"], "picked")
+        o, msg = order_service.rider_deliver(o["id"], self.rider)
+        self.assertIsNotNone(o, msg)
         self.assertEqual(o["status"], "done")
-        self.assertEqual(len(o["timeline"]), 5)
+        self.assertEqual(len(o["timeline"]), 7)
 
     def test_cross_shop_forbidden(self):
         o, _, _ = self.new_order("早餐")
@@ -257,6 +294,13 @@ class OrderTest(unittest.TestCase):
         o4, msg = order_service.advance(o3["id"], student3, "cancel")
         self.assertIsNone(o4)
         self.assertIn("联系食堂", msg)
+
+        # 出餐后商家也不能取消，只能由骑手继续配送
+        order_service.advance(o3["id"], self.ny, "next")
+        order_service.advance(o3["id"], self.ny, "next")
+        o5, msg = order_service.advance(o3["id"], self.ny, "cancel")
+        self.assertIsNone(o5)
+        self.assertIn("交给骑手", msg)
 
 
 class AiFallbackTest(unittest.TestCase):
@@ -286,10 +330,10 @@ class AiFallbackTest(unittest.TestCase):
 
     def test_config_masking(self):
         cfg, _ = llm.save({"base_url": "https://api.deepseek.com/v1", "model": "deepseek-chat",
-                           "api_key": "sk-abcdefghijklmn"})
+                           "api_key": "sk-test-placeholder-not-real"})
         self.assertIsNotNone(cfg)
         self.assertTrue(cfg["api_key_set"])
-        self.assertNotIn("abcdefghijklmn", cfg["api_key_masked"])
+        self.assertNotIn("placeholder-not-real", cfg["api_key_masked"])
         self.assertTrue(cfg["available"])
 
     def test_invalid_base_url(self):

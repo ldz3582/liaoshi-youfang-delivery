@@ -63,6 +63,8 @@ def requirement_text(profile, meal):
         parts.append("不要辣")
     elif spicy == 2:
         parts.append("中辣封顶")
+    if profile.get("_spicy_want"):
+        parts.append("想吃辣的")
     avoid = list(dict.fromkeys((profile.get("avoid") or []) + (profile.get("_avoid_extra") or [])))
     if avoid:
         parts.append("、".join(f"不吃{a}" for a in avoid))

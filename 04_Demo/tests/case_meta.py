@@ -111,8 +111,8 @@ CASES = {
     # ------------------------------------------------------------ 订单
     "OrderTest.test_create_and_duplicate": {
         "module": "订单", "pre": "方案已生成",
-        "steps": "对午餐下单两次",
-        "expected": "第一次成功，第二次被拒绝（进行中订单唯一）",
+        "steps": "填写宿舍楼/房间号下单 → 重复下单 → 不填地址 → 房间号非法",
+        "expected": "首次成功并含配送费；重复、缺地址、非法房间号均被拒绝",
     },
     "OrderTest.test_student_cannot_advance": {
         "module": "订单", "pre": "学生已下单",
@@ -120,9 +120,9 @@ CASES = {
         "expected": "被拒绝：只有商家可以推进订单",
     },
     "OrderTest.test_merchant_full_flow": {
-        "module": "订单", "pre": "待接单订单",
-        "steps": "商家连续推进 4 次",
-        "expected": "pending→accepted→cooking→ready→done，时间线 5 条",
+        "module": "订单", "pre": "待接单订单（已填宿舍楼与房间号）",
+        "steps": "商家推进 3 次出餐 → 骑手接单/取餐/送达 → 第二骑手重复抢单",
+        "expected": "ready 后商家止步；骑手 ready→rider_taken→picked→done，时间线 7 条；重复抢单被拒绝",
     },
     "OrderTest.test_cross_shop_forbidden": {
         "module": "订单", "pre": "楠苑订单",
@@ -130,9 +130,9 @@ CASES = {
         "expected": "被拒绝：无权操作其他食堂订单",
     },
     "OrderTest.test_cancel_rules": {
-        "module": "订单", "pre": "一笔待接单、一笔已接单",
-        "steps": "学生分别取消",
-        "expected": "待接单可取消；已接单提示联系食堂",
+        "module": "订单", "pre": "待接单、已接单、已出餐三种订单",
+        "steps": "学生取消已接单订单 → 商家取消已出餐订单",
+        "expected": "学生提示联系食堂；商家提示已交给骑手，均不可取消",
     },
 
     # ------------------------------------------------------------ AI / BYOK
@@ -163,8 +163,8 @@ CASES = {
     },
     "ApiTest.test_profile_plan_order": {
         "module": "接口", "pre": "学生已登录",
-        "steps": "提交档案 → 生成方案 → 午餐下单",
-        "expected": "三步均成功，订单状态 pending",
+        "steps": "提交档案 → 生成方案 → 带宿舍楼下单 → 商家出餐 → 骑手接单/取餐/送达",
+        "expected": "订单含地址与配送费；出餐后商家 403；骑手三接口成功，状态 done",
     },
     "ApiTest.test_byok_end_to_end": {
         "module": "接口", "pre": "本地 mock OpenAI 兼容服务",
