@@ -12,7 +12,7 @@
 
 import itertools
 
-from ..core.core import GOAL_RULES, MEAT_MAINS, Plan, note_for
+from ..core.core import GOAL_RULES, MEAT_MAINS, Plan, matches_craving, note_for
 from ..agent_core.runtime import Trace
 
 # 反思校验的 11 项检查，顺序即输出顺序
@@ -79,7 +79,8 @@ class PlannerAgent:
                            (("主食", "蛋白"), 0.5)]
         structures.append((("主食", "蔬菜"), 0.2))
         if c.cheat:
-            extra = [(("主食", "小食"), 0.3), (("主食", "蛋白", "小食"), 0.6)]
+            extra = [(("小食",), 0.0), (("主食",), 0.0),
+                     (("主食", "小食"), 0.3), (("主食", "蛋白", "小食"), 0.6)]
             if buckets["蔬菜"]:
                 extra.append((("主食", "蛋白", "蔬菜", "小食"), 0.7))
             structures = extra + structures
@@ -92,6 +93,15 @@ class PlannerAgent:
                 if not self._feasible(plan, c, lo, hi, p_target, v_target, fried_limit):
                     continue
                 scored.append((self._score(plan, c, lo, hi, p_target, v_target) + bonus, plan))
+        if getattr(c, "craving", None) and scored:
+            # 点名想吃的：按"最具体"的关键词逐级收窄（"香辣鸡腿堡" > "炸鸡"），
+            # 命中不到才退让，绝不悄悄换成别的菜。
+            for key in sorted(c.craving, key=len, reverse=True):
+                picked = [x for x in scored
+                          if any(matches_craving(d.name, key) for d in x[1].dishes)]
+                if picked:
+                    scored = picked
+                    break
         if getattr(c, "spicy_want", False) and scored:
             # 明确说想吃辣，就保证每餐至少一道带辣的；全都没辣时才退让
             hot = [x for x in scored if any(d.spicy >= 1 for d in x[1].dishes)]
@@ -133,7 +143,9 @@ class PlannerAgent:
             return False
         if plan.protein < p_target:
             return False
-        if plan.veg < v_target:
+        # 放纵餐不强行凑蔬菜：一个人只想吃个汉堡时，硬塞素菜只会把方案做死；
+        # 蔬菜是否达标仍会在评析 Agent 的 11 项自检里如实标出来。
+        if not getattr(c, "cheat", False) and plan.veg < v_target:
             return False
         if sum(1 for d in plan.dishes if d.is_fried) > fried_limit:
             return False
@@ -160,7 +172,7 @@ class PlannerAgent:
             score += 0.8 * max([d.spicy for d in plan.dishes] or [0])   # 够辣再加一点
         if c.cheat and c.craving:
             score += 1.5 * sum(1 for d in plan.dishes
-                               if any(k in d.name for k in c.craving))
+                               if any(matches_craving(d.name, k) for k in c.craving))
         score += 1.2                                          # 多菜结构基础分
         if any(d.kind == "汤" for d in plan.dishes):
             score += 0.4
@@ -203,6 +215,13 @@ class PlannerAgent:
 
         plan = best[1]
         plan.relaxations = list(relaxations)
+        if getattr(c, "craving", None) and not any(
+                matches_craving(d.name, k) for d in plan.dishes for k in c.craving):
+            plan.warnings.append(
+                f"「{'、'.join(c.craving)}」这次没排进方案："
+                f"预算 {c.budget:g} 元和营养目标（蛋白/热量带）卡在一起放不下。"
+                "把预算加 3~5 元再试；想单点也可以，但一杯饮料当不了正餐（蛋白和热量都不够）")
+            c.conflicts.append(f"「{'、'.join(c.craving)}」与当前预算/营养目标冲突，已在方案里说明")
         if not buckets["蛋白"]:
             plan.warnings.append("检索到 0 个可用蛋白来源（受素食/辣度/忌口限制），本方案蛋白可能不达标")
         plan = self.reflect(plan, c, buckets)
@@ -503,7 +522,7 @@ class Orchestrator:
         self.retriever = RetrieverAgent()
         self.planner = PlannerAgent(self.critic)
 
-    def plan_meal(self, text, meal_override=None):
+    def plan_meal(self, text, meal_override=None, extra=None):
         """一次完整协同。除返回结构外，还会通过 Speaker 把"思考过程"流式说出去。"""
         from ..core.parser import explain, parse_requirement
         from ..agent_core.runtime import Speaker
@@ -518,6 +537,18 @@ class Orchestrator:
         c = parse_requirement(text)
         if meal_override:
             c.meal = meal_override
+        # 结构化覆盖：自然语言往返会丢信息（"香辣鸡腿堡"这种菜名规则词表认不全），
+        # 上层已经解析出的约束直接注入，避免"用户说了、系统没听见"。
+        if extra:
+            if extra.get("craving"):
+                c.craving = list(extra["craving"])
+                c.cheat = True
+            if extra.get("cheat"):
+                c.cheat = True
+            if extra.get("spicy_want"):
+                c.spicy_want = True
+            if extra.get("light"):
+                c.light = True
         trace.append({"步": "01", "工具": "parse_constraints",
                       "说明": "把自然语言解析为可计算约束",
                       "产出": f"{len(explain(c))} 个字段，缺失 {len(c.missing)} 项，矛盾 {len(c.conflicts)} 项"})
@@ -548,6 +579,40 @@ class Orchestrator:
                 self.bus.emit("run_end", "编排器", refused=c.out_of_scope_reason)
             return {"constraints": c, "plan": None, "alternatives": [],
                     "checks": [], "trace": trace, "refused": c.out_of_scope_reason}
+
+        # ---------------------------------------------------- ①.5 点名想吃的优先
+        # 用户明确说"想吃汉堡"，比档案里的默认口味更权威：为了让他吃到，
+        # 辣度上限临时放宽；但如果菜单里压根没有这个菜，必须说清楚，不能静默换掉。
+        if c.craving:
+            menu = [d for d in self.kb.dishes if not c.canteen or d.canteen == c.canteen]
+            # 只认"最具体且菜单里真有"的那一个关键词，避免 香辣鸡腿堡 被 炸鸡 顶掉
+            keys = sorted(c.craving, key=len, reverse=True)
+            chosen, hits = None, []
+            for key in keys:
+                got = [d for d in menu if matches_craving(d.name, key)]
+                if got:
+                    chosen, hits = key, got
+                    break
+            if chosen is None:
+                c.craving = []
+                c.conflicts.append(
+                    f"{c.canteen or '本系统'}菜单里没有「{'、'.join(c.craving or keys)}」，"
+                    "已按你的其他要求搭配，想吃这个可以换食堂")
+                say.say("编排器", f"先说清楚：{c.canteen or '当前'}食堂没有「{'、'.join(keys)}」，"
+                                  "我不编，按你其他要求配。", role="talk")
+            else:
+                c.craving = [chosen]
+                need = min((d.spicy for d in hits), default=0)
+                if need > c.max_spicy:
+                    old_cap = c.max_spicy
+                    c.max_spicy = need
+                    c.conflicts.append(
+                        f"你想吃「{chosen}」，辣度上限临时从 {old_cap} 放宽到 {need}")
+                    say.say("编排器", f"你想吃「{chosen}」，这个菜是辣的，"
+                                      f"我把辣度上限临时放宽到 {need} 级——不想吃辣就换别的主食。",
+                            role="talk")
+                else:
+                    say.say("编排器", f"记住了，你想吃「{chosen}」，我按这个来配。", role="talk")
 
         # ---------------------------------------------------- ② 检索 Agent
         spicy_txt = {0: "一点辣都不要", 1: "最多微辣", 2: "中辣封顶"}.get(c.max_spicy, "辣度不限")
@@ -582,10 +647,11 @@ class Orchestrator:
 
         buckets = self._buckets(pool)
         trace.append({"步": "04", "工具": "build_candidates",
-                      "说明": "把候选池拆成 主食/蛋白/蔬菜/汤 四类",
-                      "产出": "主食 %d、蛋白 %d、蔬菜 %d、汤 %d" % (
+                      "说明": "把候选池拆成 主食/蛋白/蔬菜/汤/小食 五类",
+                      "产出": "主食 %d、蛋白 %d、蔬菜 %d、汤 %d、小食 %d" % (
                           len(buckets["主食"]), len(buckets["蛋白"]),
-                          len(buckets["蔬菜"]), len(buckets["汤"]))})
+                          len(buckets["蔬菜"]), len(buckets["汤"]),
+                          len(buckets.get("小食") or []))})
         say.say("检索 Agent", f"拆成四类交出去：主食 {len(buckets['主食'])}、蛋白 {len(buckets['蛋白'])}、"
                               f"蔬菜 {len(buckets['蔬菜'])}、汤 {len(buckets['汤'])}。"
                               f"搭配 Agent，接着算吧。", role="talk")
@@ -696,14 +762,6 @@ class Orchestrator:
 
     @staticmethod
     def _buckets(pool):
-        buckets = {"主食": [], "蛋白": [], "蔬菜": [], "汤": []}
-        for d in pool:
-            if d.is_staple:
-                buckets["主食"].append(d)
-            if d.is_protein_source:
-                buckets["蛋白"].append(d)
-            if d.is_veg_dish:
-                buckets["蔬菜"].append(d)
-            if d.kind == "汤":
-                buckets["汤"].append(d)
-        return buckets
+        # 只有一个实现：RetrieverAgent.bucketize。此前这里另有一份，导致新增的
+        # "小食" 桶在真实链路里根本没生效（奶茶/汉堡永远进不了方案）。
+        return RetrieverAgent.bucketize(pool)

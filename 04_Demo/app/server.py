@@ -392,6 +392,11 @@ class Handler(BaseHTTPRequestHandler):
                 return self._json(err("请先完成体质检测", 409))
             base = dict(p["result"])
             parsed = ai.parse_request(body.get("text") or "", base)
+            # 原话里点名的菜（如"香辣鸡腿堡"）直接进 craving，别指望关键词词表穷举
+            named = plan_service.dishes_mentioned(body.get("text") or "")
+            if named:
+                parsed["craving"] = list(dict.fromkeys(list(parsed.get("craving") or []) + named))
+                parsed["cheat"] = True
             override = dict(base)
             override.update({
                 "goal": parsed["goal"], "budget": parsed["budget"], "canteen": parsed["canteen"],

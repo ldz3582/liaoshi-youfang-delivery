@@ -37,6 +37,13 @@ BREAKFAST_VEG_FACTOR = 0.5
 # 油炸/重油菜品的识别关键词（用于控糖与减脂的 fried_limit 判定）
 FRIED_KEYWORDS = ("糖醋", "干煸", "炸", "回锅", "红烧肉", "香锅", "奥尔良", "干锅")
 
+# 口语词 → 菜名里的等价写法（"汉堡"在菜单上叫"鸡腿堡/芝士堡"）
+CRAVING_ALIASES = {
+    "汉堡": ("堡",),
+    "鸡排": ("鸡排", "排饭"),
+    "奶茶": ("奶茶",),
+}
+
 MEAT_MAINS = {"猪肉", "牛肉", "羊肉", "鸡肉", "鸭肉", "鱼", "虾", "排骨", "混合"}
 
 # 学生口语说法 → 知识库标准菜名（查菜时用，避免"牛肉面"查不到"牛肉拉面"）
@@ -51,6 +58,15 @@ ALL_INGREDIENTS = [
     "牛肉", "羊肉", "猪肉", "鸡肉", "鸭肉", "鱼", "虾", "鸡蛋", "排骨",
     "花生", "大豆", "豆腐", "香菜", "葱", "蒜", "辣椒", "辣", "海鲜", "牛奶",
 ]
+
+
+def matches_craving(name, key):
+    """菜名是否命中用户点名想吃的关键词（含"汉堡→堡"这类口语别名）。"""
+    if not key:
+        return False
+    if key in name:
+        return True
+    return any(alias in name for alias in CRAVING_ALIASES.get(key, ()))
 
 
 @dataclass

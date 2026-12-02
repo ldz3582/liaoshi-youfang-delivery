@@ -45,6 +45,18 @@ def _kb_for_meal(kb, meal, used):
 MEAL_ORDER = {"早餐": 0, "午餐": 1, "晚餐": 2}
 
 
+def dishes_mentioned(text):
+    """把用户原话里出现的菜名认出来（"想吃香辣鸡腿堡" → ["香辣鸡腿堡"]）。
+
+    规则词表不可能穷举所有菜名，直接拿菜单做最长匹配最稳。
+    """
+    if not text:
+        return []
+    kb = load_kb(include_soldout=True)
+    hits = {d.name for d in kb.dishes if d.name and d.name in text}
+    return sorted(hits, key=len, reverse=True)[:3]
+
+
 def requirement_text(profile, meal):
     parts = [f"{profile.get('canteen', '楠苑')}{meal}", f"预算{profile.get('budget', 12):g}元"]
     cheat_meal = profile.get("_cheat_meal") or ""
@@ -123,7 +135,14 @@ def _plan_payload(plan, c, orch):
 def build_meal(kb, profile, meal):
     text = requirement_text(profile, meal)
     orch = Orchestrator(kb)
-    res = orch.plan_meal(text)
+    # 把上层解析出的结构化约束直接注入，别指望自然语言往返不丢信息
+    cheat_meal = profile.get("_cheat_meal") or ""
+    extra = {
+        "craving": list(profile.get("_craving") or []) if cheat_meal == meal else [],
+        "cheat": bool(cheat_meal) and cheat_meal == meal,
+        "spicy_want": bool(profile.get("_spicy_want")),
+    }
+    res = orch.plan_meal(text, extra=extra)
     req = {"meal": meal, "goal": profile.get("goal", "均衡"),
            "budget": float(profile.get("budget") or 12),
            "canteen": profile.get("canteen", "楠苑"),

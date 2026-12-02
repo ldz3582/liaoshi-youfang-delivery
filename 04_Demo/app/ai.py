@@ -108,7 +108,11 @@ def _rule_parse(text, profile):
         "cheat": bool(c.cheat),
         "light": bool(c.light),
         "craving": list(c.craving),
-        "reply": "规则解析完成" if text else "未识别到描述，按档案默认值",
+        "reply": (("记住了，你想吃「" + "、".join(c.craving) + "」") if c.craving
+                  else ("已按「想吃辣」调整辣度" if c.spicy_want
+                        else ("这一餐按放纵餐处理" if c.cheat else
+                              ("这一餐按清淡处理" if c.light else
+                               ("规则解析完成" if text else "未识别到描述，按档案默认值"))))),
         "source": "rule",
         "raw": text or "",
     }
