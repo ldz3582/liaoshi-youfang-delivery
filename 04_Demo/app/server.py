@@ -6,6 +6,7 @@
 """
 
 import argparse
+import datetime
 import json
 import mimetypes
 import re
@@ -191,6 +192,8 @@ class Handler(BaseHTTPRequestHandler):
                 return self._json(ok(dishes=dishes))
             return self._json(err("接口不存在", 404))
 
+        if path == "/api/fitness/today":
+            return self._json(ok(**self._fitness_today(me)))
         if path == "/api/fitness/report":
             pid = (qs.get("plan_id") or [""])[0]
             plan = plan_service.get_plan(pid, me["id"]) if pid else plan_service.latest_plan(me["id"])
@@ -215,6 +218,33 @@ class Handler(BaseHTTPRequestHandler):
             return ((order["rider_id"] in (None, 0) and order["status"] == "ready")
                     or order["rider_id"] == user["id"])
         return False
+
+    # ------------------------------------------------------------ 今日训练
+    def _fitness_today(self, me, mode=None):
+        """今日训练 + 按今天饮食的加减量。mode: auto/up/down（空=沿用已保存）。"""
+        from . import fitness
+        plan = plan_service.latest_plan(me["id"])
+        if not plan:
+            return {"session": None, "reason": "先生成今日方案，才有对应训练", "mode": "auto"}
+        p = auth.profile_for(me["id"])
+        profile = (p["result"] if p else {}) or {}
+        week, day = fitness.locate_today(plan.get("fitness") or {}, plan.get("date"))
+        base = fitness.session_of(plan.get("fitness") or {}, week, day)
+        intake = round(sum(float((m or {}).get("kcal") or 0) for m in (plan.get("meals") or {}).values()))
+        target = round(float(profile.get("kcal_target") or 0))
+        auto_mode, _ = fitness.eating_advice(intake - target)
+        key = f"{me['id']}|{datetime.date.today().isoformat()}"
+        saved = _FIT_TODAY.get(key) or "auto"
+        if mode:
+            saved = mode
+            _FIT_TODAY[key] = mode
+            _fit_today_save()
+        use = saved if saved != "auto" else auto_mode
+        reason = fitness.mode_reason(use, intake - target)
+        adjusted = fitness.adjust_session(base, use, float(profile.get("weight") or 65))
+        return {"week": week, "day": day, "session": adjusted, "base": base, "mode": saved,
+                "auto_mode": auto_mode, "reason": reason, "intake": intake, "target": target,
+                "delta": intake - target}
 
     @staticmethod
     def _canteen_of(user):
@@ -428,6 +458,11 @@ class Handler(BaseHTTPRequestHandler):
             reading = ai.profile_reading(p["result"])
             return self._json(ok(reading=reading, available=llm.available()))
 
+        if path == "/api/fitness/today":
+            mode = (body.get("mode") or "auto").strip().lower()
+            if mode not in ("auto", "up", "down"):
+                return self._json(err("mode 只能是 auto / up / down", 422))
+            return self._json(ok(**self._fitness_today(me, mode)))
         if path == "/api/fitness/checkin":
             plan = plan_service.get_plan(body.get("plan_id"), me["id"])
             if not plan:
@@ -484,6 +519,30 @@ class Handler(BaseHTTPRequestHandler):
             data = data.replace(b'/app.js"', f'/app.js?v={ver}"'.encode())
             data = data.replace(b'/styles.css"', f'/styles.css?v={ver}"'.encode())
         self._send(200, data, ctype, headers)
+
+
+_FIT_TODAY_PATH = config.DATA / "fitness_today.json"
+_FIT_TODAY = {}
+
+
+def _fit_today_load():
+    try:
+        raw = json.loads(_FIT_TODAY_PATH.read_text(encoding="utf-8"))
+        if isinstance(raw, dict):
+            _FIT_TODAY.update({str(k): str(v) for k, v in raw.items()})
+    except (OSError, ValueError):
+        pass
+
+
+def _fit_today_save():
+    try:
+        _FIT_TODAY_PATH.parent.mkdir(parents=True, exist_ok=True)
+        _FIT_TODAY_PATH.write_text(json.dumps(_FIT_TODAY, ensure_ascii=False, indent=2), encoding="utf-8")
+    except OSError:
+        pass
+
+
+_fit_today_load()
 
 
 class AppServer(ThreadingHTTPServer):

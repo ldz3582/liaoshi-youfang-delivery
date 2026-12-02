@@ -9,6 +9,7 @@
 - 打卡记录 → 完成率、训练量、连续天数与周建议。
 """
 
+import copy
 import datetime
 import json
 
@@ -232,3 +233,89 @@ def report(program, checkins):
 
     return {"total": total, "done": done, "pct": pct, "minutes": minutes,
             "kcal": kcal, "avg_rpe": avg_rpe, "streak": streak, "advice": advice}
+
+
+# ---------------------------------------------------------------- 今日训练联动
+CARDIO_PARTS = ("有氧", "灵活", "运动")
+
+
+def locate_today(program, start_date=None, today=None):
+    """按今天日期在 4 周计划里定位 (week, day)。day 用 ISO 星期（1=周一）。"""
+    today = today or datetime.date.today()
+    if isinstance(start_date, str):
+        try:
+            start_date = datetime.date.fromisoformat(start_date[:10])
+        except ValueError:
+            start_date = today
+    start_date = start_date or today
+    week = min(4, max(1, (today - start_date).days // 7 + 1))
+    return week, today.isoweekday()
+
+
+def session_of(program, week, day):
+    for w in (program or {}).get("weeks") or []:
+        if w.get("week") != week:
+            continue
+        for d in w.get("days") or []:
+            if d.get("day") == day:
+                return d
+    return None
+
+
+def eating_advice(delta_kcal):
+    """按"今天吃了多少 vs 目标"给出训练调整建议。返回 (mode, 说明)。"""
+    delta = round(delta_kcal or 0)
+    if delta >= 150:
+        return "up", f"今天比目标多吃 {delta} kcal，训练加量：主项 +1 组，再加 15 分钟有氧"
+    if delta <= -200:
+        return "down", f"今天比目标少吃 {-delta} kcal，训练减量：主项 -1 组，去掉有氧，别练空"
+    return "same", f"今天摄入与目标差 {delta:+d} kcal，按原计划训练即可"
+
+
+def mode_reason(mode, delta_kcal):
+    """当前模式给用户看的说明（手动加减量要写明是在干什么）。"""
+    delta = round(delta_kcal or 0)
+    if mode == "up":
+        return f"手动加量：主项 +1 组、追加 15 分钟有氧（今天比目标 {delta:+d} kcal）"
+    if mode == "down":
+        return f"手动减量：主项 -1 组、去掉有氧，保状态（今天比目标 {delta:+d} kcal）"
+    return eating_advice(delta)[1]
+
+
+def adjust_session(session, mode, weight=65.0):
+    """按 mode 调整今日训练：auto 已由调用方折算成 up/down/same。"""
+    if not session or session.get("type") == "休息":
+        return session
+    out = copy.deepcopy(session)
+    blocks = out.get("blocks") or []
+    if mode == "up":
+        for b in blocks:
+            if b.get("part") not in CARDIO_PARTS:
+                b["sets"] = min(6, int(b.get("sets") or 1) + 1)
+        if not any(b.get("part") == "有氧" for b in blocks):
+            blocks.append({"name": "加量有氧（快走/单车）", "part": "有氧", "sets": 1,
+                           "amount": "15 分钟", "minutes": 15, "rest": 0,
+                           "cues": "能说短句的强度，别冲心率", "alt": "跳绳 / 椭圆机"})
+        out["note"] = (out.get("note") or "") + " 今天按饮食加量：主项 +1 组、加 15 分钟有氧。"
+    elif mode == "down":
+        for b in blocks:
+            if b.get("part") not in CARDIO_PARTS:
+                b["sets"] = max(1, int(b.get("sets") or 1) - 1)
+        kept = [b for b in blocks if b.get("part") not in ("有氧",)]
+        if len(kept) != len(blocks):
+            out["blocks"] = kept
+            blocks = kept
+        out["note"] = (out.get("note") or "") + " 今天按饮食减量：主项 -1 组、去掉有氧，状态优先。"
+    out["blocks"] = blocks
+    # 力量动作的 minutes 可能是 0（按次数计时），所以按原时长做相对增减，别重算
+    base_min = int(session.get("minutes") or 0)
+    if mode == "up":
+        out["minutes"] = base_min + 15
+    elif mode == "down":
+        out["minutes"] = max(10, base_min - 10)
+    else:
+        out["minutes"] = base_min
+    met = 6.0 if out.get("type") == "力量" else (5.5 if out.get("type") == "有氧" else 4.5)
+    out["kcal"] = _kcal(out["minutes"], met, weight)
+    out["adjust"] = mode
+    return out

@@ -155,6 +155,22 @@ def _merge_parsed(data, profile):
 
 
 # ---------------------------------------------------------------- 营养师点评
+_ASCII_LETTER = re.compile(r"[A-Za-z]")
+
+
+def _mostly_english(text):
+    """判断一段输出是不是模型的英文思考过程（不是给用户看的正文）。
+
+    推理模型在 max_tokens 被思考过程吃光时，content 为空、只剩 reasoning_content，
+    直接把 reasoning 当答案展示，就会出现满屏英文自我讨论。
+    """
+    if not text:
+        return False
+    letters = len(_ASCII_LETTER.findall(text))
+    cjk = sum(1 for ch in text if "\u4e00" <= ch <= "\u9fff")
+    return letters > 40 and letters > cjk * 2
+
+
 def plan_review(plan, profile):
     sig = "|".join(f"{m}:" + ",".join(d["id"] for d in ((plan.get("meals") or {}).get(m) or {}).get("dishes") or [])
                    for m in MEALS)
@@ -178,10 +194,16 @@ def plan_review(plan, profile):
             "你是聊城大学校园营养师。根据给定数据写 120–180 字中文点评：先肯定最突出的优点，"
             "再指出 1 个最需要调整的点，最后给 1 条今天就能执行的建议。"
             "只能引用给定数值，禁止编造；不做疾病诊断；不要用 Markdown 标题。"
+            "直接输出最终点评正文（中文），不要输出思考过程、英文分析或自我讨论。"
         )},
         {"role": "user", "content": json.dumps(payload, ensure_ascii=False)},
     ]
-    text, err = llm.chat(messages, max_tokens=400)
+    text, err = llm.chat(messages, temperature=0.3, max_tokens=1200)
+    if _mostly_english(text):
+        # 思考过程占了全部额度：加足 token 再要一次，仍不行就回退规则点评
+        text, err = llm.chat(messages, temperature=0, max_tokens=2000)
+        if _mostly_english(text):
+            text, err = None, "模型只输出了思考过程，未给出中文点评"
     if not text:
         fallback["error"] = err
         _cache[key] = fallback
