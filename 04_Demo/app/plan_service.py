@@ -75,9 +75,23 @@ def _dish(d):
     }
 
 
+def _budget_note(plan, c):
+    """预算没用足时说清原因，而不是假装这就是"预算内最好"。"""
+    rate = plan.price / max(c.budget, 1e-6)
+    if rate >= 0.7:
+        return ""
+    return (f"预算 {c.budget:g} 元只用到 {plan.price:.1f} 元（利用率 {rate:.0%}）："
+            f"本食堂在「{c.goal}」目标下的热量带上限内，可选组合已经到价位天花板。"
+            "想花满可以把预算挪给另一餐，或加一份小菜/水果")
+
+
 def _plan_payload(plan, c, orch):
     lo, hi, p_target, v_target = c.targets()
     checks = orch.critic.check_plan(plan, c)
+    warnings = list(plan.warnings)
+    note = _budget_note(plan, c)
+    if note:
+        warnings.append(note)
     return {
         "dishes": [_dish(d) for d in plan.dishes],
         "kcal": round(plan.kcal), "protein": round(plan.protein, 1),
@@ -85,7 +99,7 @@ def _plan_payload(plan, c, orch):
         "checks": checks,
         "checks_passed": sum(1 for x in checks if x["结论"] == "达标"),
         "checks_total": len(checks),
-        "warnings": list(plan.warnings),
+        "warnings": warnings,
         "relaxations": list(plan.relaxations),
         "targets": {"kcal_lo": lo, "kcal_hi": hi, "protein": p_target, "veg": v_target},
     }
@@ -119,15 +133,48 @@ def build_meal(kb, profile, meal):
     return payload
 
 
+def _underused(meal, budget, floor=0.7):
+    """预算是否明显没花到位（默认低于七成）。"""
+    return bool(budget) and meal["price"] / budget < floor
+
+
+def _prefer_full(full, meal, used):
+    """全量候选（允许与前面几餐撞菜）是否值得替换。
+
+    三条同时满足才换：
+    1. 预算用得更足；
+    2. 营养达标数不下降；
+    3. 最多只和前面重样 1 个菜——否则会出现"三餐都吃清蒸鲈鱼"这种离谱结果。
+    """
+    if full["price"] <= meal["price"]:
+        return False
+    if full["checks_passed"] < meal["checks_passed"]:
+        return False
+    reused = sum(1 for d in full["dishes"] if d["id"] in used)
+    return reused <= 1
+
+
 def generate(user_id, profile):
     kb = load_kb()
     meals = {}
     used = set()
+    budget = float(profile.get("budget") or 12)
     for meal in MEALS:
         # 先在全天不重复的前提下求解；无解再退回全量候选，避免为了花样牺牲营养目标
         m = build_meal(_kb_for_meal(kb, meal, used), profile, meal)
         if not m["available"]:
             m = build_meal(kb, profile, meal)
+        elif _underused(m, budget):
+            # 有解但预算没花到七成：多半是"全天不重复"把贵菜提前用掉了。
+            # 再按全量候选求一次，谁把预算用得更足就用谁（营养达标数不能变差）。
+            full = build_meal(kb, profile, meal)
+            if full["available"] and _prefer_full(full, m, used):
+                full["warnings"] = list(full.get("warnings") or []) + [
+                    f"不重复候选只用掉 {m['price'] / budget:.0%} 预算，"
+                    f"已放开「全天不重复」补到 {full['price']:.1f} 元"
+                    f"（{full['price'] / budget:.0%}）"
+                ]
+                m = full
         if m["available"]:
             used.update(d["id"] for d in m["dishes"])
         meals[meal] = m

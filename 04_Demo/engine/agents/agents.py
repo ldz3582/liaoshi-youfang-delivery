@@ -130,7 +130,14 @@ class PlannerAgent:
         score = 0.0
         score += min(plan.protein - p_target, 12) * 0.5      # 蛋白富余，封顶避免堆肉
         score += min(plan.veg - v_target, 120) * 0.02        # 蔬菜富余
-        score += max(0.0, c.budget - plan.price) * 0.4       # 省钱
+        # 预算 = 目标区间，不是"越省越好"。
+        # 旧实现用 (预算-价格)*0.4 奖励省钱，导致"预算20"也返回10元的方案；
+        # 现在按预算利用率打分：用足 80% 以上不扣分，明显没用足说明没吃到位要扣分。
+        rate = plan.price / max(c.budget, 1e-6)
+        if rate < 0.8:
+            score -= (0.8 - rate) * 6.0                      # 10元/20元 → -1.8
+        elif rate > 0.98:
+            score -= (rate - 0.98) * 3.0                     # 贴边凑单，轻微抑制
         score += 1.2                                          # 多菜结构基础分
         if any(d.kind == "汤" for d in plan.dishes):
             score += 0.4
@@ -309,7 +316,9 @@ class CriticAgent:
         add("蛋白质", f"{plan.protein:.1f} g（目标 ≥{p_target} g）", plan.protein >= p_target)
         add("蔬菜", f"{plan.veg:.0f} g（目标 ≥{v_target} g）", plan.veg >= v_target)
         add("热量", f"{plan.kcal:.0f} kcal（带 {lo}–{hi}）", lo <= plan.kcal <= hi)
-        add("预算", f"{plan.price:.1f} 元（上限 {c.budget:.1f} 元）", plan.price <= c.budget)
+        rate = plan.price / max(c.budget, 1e-6)
+        add("预算", f"{plan.price:.1f} 元 / 预算 {c.budget:.1f} 元（利用率 {rate:.0%}）",
+            plan.price <= c.budget)
         add("辣度", "最高 %d 级（上限 %d 级）" % (max([d.spicy for d in plan.dishes] or [0]), c.max_spicy),
             all(d.spicy <= c.max_spicy for d in plan.dishes))
         violated = [d.name for d in plan.dishes
