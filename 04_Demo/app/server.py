@@ -444,7 +444,7 @@ class Handler(BaseHTTPRequestHandler):
             plan = plan_service.get_plan(body.get("plan_id"), me["id"]) if body.get("plan_id") else plan_service.latest_plan(me["id"])
             if not plan:
                 return self._json(err("方案不存在", 404))
-            review = ai.plan_review(plan, (p["result"] if p else {}), force=bool(body.get("force")))
+            review = ai.plan_review(plan, (p["result"] if p else {}), force=bool(body.get("force", True)))
             return self._json(ok(review=review, available=llm.available()))
         if path == "/api/ai/coach":
             p = auth.profile_for(me["id"])
