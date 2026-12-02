@@ -1171,7 +1171,7 @@ document.addEventListener('click', async (e) => {
     if (act === 'review') {
       if (S.busy) return; S.busy = true;
       t.disabled = true; t.textContent = '生成中…'; setThinking(t);
-      const d = await api('/api/ai/plan-review', { plan_id: S.plan.id });
+      const d = await api('/api/ai/plan-review', { plan_id: S.plan.id, force: true });
       S.review = d.review; S.review.fresh = true; S.busy = false; renderPlan();
       if (S.review.error) toast('大模型调用失败，已回退规则摘要', 'err');
       return;

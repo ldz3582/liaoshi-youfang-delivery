@@ -171,11 +171,11 @@ def _mostly_english(text):
     return letters > 40 and letters > cjk * 2
 
 
-def plan_review(plan, profile):
+def plan_review(plan, profile, force=False):
     sig = "|".join(f"{m}:" + ",".join(d["id"] for d in ((plan.get("meals") or {}).get(m) or {}).get("dishes") or [])
                    for m in MEALS)
     key = (plan.get("id") or "x") + ":" + sig
-    if key in _cache:
+    if not force and key in _cache:
         return _cache[key]
     fallback = _rule_review(plan)
     if not llm.available():
