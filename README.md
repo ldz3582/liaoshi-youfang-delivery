@@ -13,6 +13,28 @@
 
 ---
 
+## 界面预览
+
+| 今日方案（11 项自检） | 健身计划（4 周 + 今日按饮食调整） |
+|---|---|
+| ![今日方案](assets/shots/02-plan.png) | ![健身计划](assets/shots/05-fitness.png) |
+
+| 学生订单 | 商家工作台 |
+|---|---|
+| ![订单](assets/shots/07-orders.png) | ![商家](assets/shots/10-merchant.png) |
+
+| 骑手工作台（抢单 / 送达） | 下单选宿舍楼 + 配送费 |
+|---|---|
+| ![骑手](assets/shots/12-rider.png) | ![下单](assets/shots/13-checkout.png) |
+
+| 体质档案 | BYOK 模型设置 |
+|---|---|
+| ![档案](assets/shots/08-profile.png) | ![BYOK](assets/shots/09-settings.png) |
+
+> 更多截图在 [`assets/shots/`](assets/shots)（共 13 张，含登录、问卷、AI 推理过程、训练详情）。
+
+---
+
 ## 一、30 秒跑起来
 
 ```bash
