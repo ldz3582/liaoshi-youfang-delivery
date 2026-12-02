@@ -27,6 +27,24 @@ GOAL_WORDS = [
 
 MEDICAL_WORDS = ("糖尿病", "血糖高", "高血压", "肾病", "怀孕", "术后")
 
+# 放纵餐/欺骗餐：学生口语里就是"今天想吃顿爽的"
+CHEAT_WORDS = ("放纵餐", "欺骗餐", "作弊餐", "放纵一下", "放纵一顿", "快乐餐",
+               "垃圾食品", "炸物", "来点狠的", "吃顿好的")
+
+# 点名想吃的：命中即视为放纵需求，同时用于方案打分排序
+CRAVING_WORDS = {
+    "炸鸡": "炸鸡", "炸鸡腿": "炸鸡", "鸡排": "鸡排", "鸡米花": "鸡米花",
+    "汉堡": "汉堡", "披萨": "披萨", "薯条": "薯条", "薯球": "薯",
+    "奶茶": "奶茶", "可乐": "可乐", "雪碧": "雪碧", "冰淇淋": "冰淇淋",
+    "麻辣烫": "麻辣烫", "麻辣拌": "麻辣拌", "麻辣香锅": "香锅", "香锅": "香锅",
+    "烧烤": "烤", "烤串": "炸串", "炸串": "炸串", "烤肠": "烤肠",
+    "关东煮": "关东煮", "烤冷面": "冷面", "冷面": "冷面", "煎饼": "煎饼",
+    "肉夹馍": "肉夹馍", "手抓饭": "手抓饭", "黄焖鸡": "黄焖鸡",
+}
+
+# 清淡补偿餐
+LIGHT_WORDS = ("清淡", "轻食", "少油", "寡淡", "简单点", "沙拉", "白灼", "清蒸")
+
 OUT_OF_SCOPE_PATTERNS = [
     (("外卖", "点外卖", "美团", "饿了吗", "送到宿舍", "送餐"), "本系统只做食堂堂食搭配，不提供外卖下单"),
     (("代取", "代拿", "代买", "跑腿"), "代取代办不属于饮食搭配范围"),
@@ -130,6 +148,18 @@ def parse_requirement(text):
         c.budget = DEFAULT_BUDGET
         c.missing.append(f"预算（默认{DEFAULT_BUDGET:.0f}元）")
 
+    # ---------------------------------------------------------- 放纵餐 / 补偿餐
+    hits = [w for w in CHEAT_WORDS if w in raw]
+    cravings = []
+    for word, key in CRAVING_WORDS.items():
+        if word in raw and key not in cravings:
+            cravings.append(key)
+    if hits or cravings:
+        c.cheat = True
+        c.craving = cravings
+    elif any(w in raw for w in LIGHT_WORDS):
+        c.light = True
+
     # ---------------------------------------------------------- 辣度
     if any(w in raw for w in ("忌辣", "不吃辣", "不要辣", "不能吃辣", "清淡")):
         c.max_spicy = 0
@@ -202,6 +232,8 @@ def explain(c):
         ("辣度上限", "不辣" if c.max_spicy == 0 else ("微辣" if c.max_spicy == 1 else ("中辣" if c.max_spicy == 2 else "不限"))),
         ("素食", c.veg_level or "否"),
         ("忌口", "、".join(c.avoid) if c.avoid else "无"),
+        ("放纵餐", "是" + (f"（想吃：{'、'.join(c.craving)}）" if c.craving else "") if c.cheat
+         else ("清淡补偿餐" if c.light else "否")),
         ("热量带", f"{lo}–{hi} kcal"),
         ("蛋白目标", f"≥{protein} g"),
         ("蔬菜目标", f"≥{veg} g"),

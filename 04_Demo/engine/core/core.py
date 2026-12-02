@@ -97,6 +97,9 @@ class Constraints:
     vegetarian: bool = False
     veg_level: str = ""            # "" / "蛋奶素" / "全素"
     max_spicy: int = 3           # 3 = 不限辣度
+    cheat: bool = False          # 这一餐是放纵餐/欺骗餐（热量带上调、允许油炸）
+    light: bool = False          # 这一餐要清淡（放纵餐之后的补偿餐：热量带下调、禁油炸）
+    craving: list = field(default_factory=list)  # 明确点名想吃的（炸鸡/汉堡/奶茶…）
     avoid: list = field(default_factory=list)   # 忌口食材
     out_of_scope: bool = False   # 识别到超范围请求（外卖/买药等）
     out_of_scope_reason: str = ""
@@ -120,6 +123,14 @@ class Constraints:
         if self.meal == "早餐":
             protein *= BREAKFAST_PROTEIN_FACTOR
             veg *= BREAKFAST_VEG_FACTOR
+        if self.cheat:
+            # 放纵餐：热量带上浮 50%，蔬菜目标下调，否则炸鸡汉堡永远进不了方案
+            lo, hi = lo * 0.95, hi * 1.5
+            veg *= 0.6
+        elif self.light:
+            # 补偿餐：热量带下调 15%，蔬菜目标上调，抵掉放纵餐多出来的部分
+            lo, hi = lo * 0.85, hi * 0.85
+            veg *= 1.05
         protein *= self.protein_pct
         return int(lo), int(hi), round(protein, 1), round(veg)
 

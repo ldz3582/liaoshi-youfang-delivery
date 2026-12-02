@@ -42,8 +42,19 @@ def _kb_for_meal(kb, meal, used):
     return sub
 
 
+MEAL_ORDER = {"早餐": 0, "午餐": 1, "晚餐": 2}
+
+
 def requirement_text(profile, meal):
     parts = [f"{profile.get('canteen', '楠苑')}{meal}", f"预算{profile.get('budget', 12):g}元"]
+    cheat_meal = profile.get("_cheat_meal") or ""
+    if cheat_meal == meal:
+        parts.append("放纵餐")
+        crave = list(profile.get("_craving") or [])
+        if crave:
+            parts.append("想吃" + "、".join(crave))
+    elif cheat_meal and MEAL_ORDER.get(meal, 0) > MEAL_ORDER.get(cheat_meal, 0):
+        parts.append("清淡一点")
     goal = GOAL_PHRASE.get(profile.get("goal"), "")
     if goal:
         parts.append(goal)
@@ -77,6 +88,8 @@ def _dish(d):
 
 def _budget_note(plan, c):
     """预算没用足时说清原因，而不是假装这就是"预算内最好"。"""
+    if getattr(c, "cheat", False):
+        return ""            # 放纵餐本来就不追求用满预算，别再劝人加菜
     rate = plan.price / max(c.budget, 1e-6)
     if rate >= 0.7:
         return ""
@@ -154,6 +167,28 @@ def _prefer_full(full, meal, used):
     return reused <= 1
 
 
+def _cheat_makeup(program, cheat_meal, meal_payload):
+    """放纵餐补偿：按超出热量配一段有氧，写进训练计划首日，界面无需改动即可展示。"""
+    kcal = float(meal_payload.get("kcal") or 0)
+    targets = meal_payload.get("targets") or {}
+    base = float(targets.get("kcal_lo") or 0)
+    extra = max(0.0, kcal - base)
+    minutes = 20 if extra < 250 else (30 if extra < 450 else 40)
+    block = {"name": "放纵餐补偿有氧", "minutes": minutes,
+             "detail": f"{cheat_meal}多摄入约 {extra:.0f} kcal，慢跑/单车/跳绳 {minutes} 分钟抵消"}
+    weeks = program.get("weeks") or []
+    if weeks:
+        days = weeks[0].get("days") or []
+        day = next((d for d in days if d.get("type") != "休息"), None)
+        if day is not None:
+            day["blocks"] = list(day.get("blocks") or []) + [block]
+            day["minutes"] = int(day.get("minutes") or 0) + minutes
+            day["kcal"] = int(day.get("kcal") or 0) + int(minutes * 7.5)
+            day["note"] = (day.get("note") or "") + f" 今天有{cheat_meal}放纵餐，额外加 {minutes} 分钟有氧。"
+    return {"meal": cheat_meal, "extra_kcal": round(extra), "minutes": minutes,
+            "detail": block["detail"]}
+
+
 def generate(user_id, profile):
     kb = load_kb()
     meals = {}
@@ -180,6 +215,10 @@ def generate(user_id, profile):
         meals[meal] = m
 
     program = fitness.build_program(profile, float(profile.get("_weight") or 65))
+    cheat_meal = profile.get("_cheat_meal") or ""
+    cheat_makeup = {}
+    if cheat_meal:
+        cheat_makeup = _cheat_makeup(program, cheat_meal, meals.get(cheat_meal) or {})
     today = datetime.date.today().isoformat()
     plan_id = f"P{today.replace('-', '')}{user_id:04d}{uuid.uuid4().hex[:6].upper()}"
 
@@ -197,6 +236,8 @@ def generate(user_id, profile):
             summary.append({"meal": meal, "ok": False, "hint": m["hint"]})
 
     plan = {
+        "cheat": {"meal": cheat_meal, "craving": list(profile.get("_craving") or []),
+                  "makeup": cheat_makeup} if cheat_meal else None,
         "id": plan_id, "user_id": user_id, "date": today,
         "canteen": profile.get("canteen", "楠苑"), "goal": profile.get("goal", "均衡"),
         "meals": meals, "fitness": program, "trace": summary,

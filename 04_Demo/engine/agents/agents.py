@@ -10,6 +10,8 @@
 菜单「查看执行链路」直接打印它，做到过程可见、可复核。
 """
 
+import itertools
+
 from ..core.core import GOAL_RULES, MEAT_MAINS, Plan, note_for
 from ..agent_core.runtime import Trace
 
@@ -41,7 +43,7 @@ class RetrieverAgent:
 
     @staticmethod
     def bucketize(pool):
-        buckets = {"主食": [], "蛋白": [], "蔬菜": [], "汤": []}
+        buckets = {"主食": [], "蛋白": [], "蔬菜": [], "汤": [], "小食": []}
         for d in pool:
             if d.is_staple:
                 buckets["主食"].append(d)
@@ -51,6 +53,8 @@ class RetrieverAgent:
                 buckets["蔬菜"].append(d)
             if d.kind == "汤":
                 buckets["汤"].append(d)
+            if d.kind == "小食":
+                buckets["小食"].append(d)
         return buckets
 
 
@@ -65,12 +69,20 @@ class PlannerAgent:
         """按结构优先级枚举组合：四菜/三菜 → 两菜 → 主食+素菜（无蛋白来源时兜底）。"""
         lo, hi, p_target, v_target = c.targets()
         rule = GOAL_RULES.get(c.goal, GOAL_RULES["均衡"])
-        fried_limit = rule["fried_limit"]
+        fried_limit = self._fried_limit(c)
+        # 放纵餐就是冲着炸物去的，别再拿控油卡它（口径见 _fried_limit）
 
         structures = []
         if buckets["蛋白"]:
-            structures += [("主食+蛋白+蔬菜(+汤)", 0.9), ("主食+蛋白", 0.5)]
-        structures.append(("主食+蔬菜", 0.2))
+            structures += [(("主食", "蛋白", "蔬菜", "汤"), 0.9),
+                           (("主食", "蛋白", "蔬菜"), 0.9),
+                           (("主食", "蛋白"), 0.5)]
+        structures.append((("主食", "蔬菜"), 0.2))
+        if c.cheat:
+            extra = [(("主食", "小食"), 0.3), (("主食", "蛋白", "小食"), 0.6)]
+            if buckets["蔬菜"]:
+                extra.append((("主食", "蛋白", "蔬菜", "小食"), 0.7))
+            structures = extra + structures
 
         scored = []
         combos = 0
@@ -87,27 +99,26 @@ class PlannerAgent:
 
     @staticmethod
     def _iter_plans(c, buckets, structure):
-        staples, proteins = buckets["主食"], buckets["蛋白"]
-        vegs, soups = buckets["蔬菜"], buckets["汤"]
-        for s in staples:
-            if structure == "主食+蔬菜":
-                for v in vegs:
-                    yield Plan(dishes=[s, v]).recompute()
+        """按桶名元组枚举组合，如 ("主食","蛋白","蔬菜","汤")。"""
+        pools = []
+        for key in structure:
+            pool = buckets.get(key) or []
+            if not pool:
+                return
+            pools.append(pool)
+        for combo in itertools.product(*pools):
+            if len({d.id for d in combo}) != len(combo):
+                continue                       # 同一个菜不能在一餐里出现两次
+            if sum(d.price for d in combo) > c.budget:
                 continue
-            for p in proteins:
-                if structure == "主食+蛋白":
-                    yield Plan(dishes=[s, p]).recompute()
-                    continue
-                for v in vegs:
-                    price = s.price + p.price + v.price
-                    if price > c.budget:
-                        continue
-                    base = [s, p, v]
-                    yield Plan(dishes=list(base)).recompute()
-                    for soup in soups:
-                        if price + soup.price > c.budget:
-                            continue
-                        yield Plan(dishes=base + [soup]).recompute()
+            yield Plan(dishes=list(combo)).recompute()
+
+    @staticmethod
+    def _fried_limit(c):
+        """油炸上限：按目标档，放纵餐放宽到 3 份。求解、复核、自检必须同口径。"""
+        rule = GOAL_RULES.get(c.goal, GOAL_RULES["均衡"])
+        limit = rule["fried_limit"]
+        return max(limit, 3) if getattr(c, "cheat", False) else limit
 
     @staticmethod
     def _feasible(plan, c, lo, hi, p_target, v_target, fried_limit):
@@ -138,6 +149,9 @@ class PlannerAgent:
             score -= (0.8 - rate) * 6.0                      # 10元/20元 → -1.8
         elif rate > 0.98:
             score -= (rate - 0.98) * 3.0                     # 贴边凑单，轻微抑制
+        if c.cheat and c.craving:
+            score += 1.5 * sum(1 for d in plan.dishes
+                               if any(k in d.name for k in c.craving))
         score += 1.2                                          # 多菜结构基础分
         if any(d.kind == "汤" for d in plan.dishes):
             score += 0.4
@@ -198,8 +212,7 @@ class PlannerAgent:
     @classmethod
     def _meets_original(cls, plan, c):
         lo, hi, pt, vt = c.targets()
-        rule = GOAL_RULES.get(c.goal, GOAL_RULES["均衡"])
-        return cls._feasible(plan, c, lo, hi, pt, vt, rule["fried_limit"])
+        return cls._feasible(plan, c, lo, hi, pt, vt, cls._fried_limit(c))
 
     @staticmethod
     def _relax(c, kcal_pct, protein_pct):
@@ -339,7 +352,8 @@ class CriticAgent:
             veg_ok = not bad
             veg_actual = "违反蛋奶素：" + "、".join(bad) if bad else "符合蛋奶素"
         add("素食", veg_actual, veg_ok)
-        add("油炸", f"{len(fried)} 份（上限 {rule['fried_limit']} 份）", len(fried) <= rule["fried_limit"])
+        limit = max(rule["fried_limit"], 3) if getattr(c, "cheat", False) else rule["fried_limit"]
+        add("油炸", f"{len(fried)} 份（上限 {limit} 份）", len(fried) <= limit)
         if c.meal == "早餐" and not c.vegetarian:
             # 早餐不要求荤菜，但要求有蛋/奶/豆类蛋白来源
             has_bf_protein = any(("蛋" in d.name) or ("豆浆" in d.name) or ("豆腐" in d.name)
@@ -375,7 +389,8 @@ class CriticAgent:
         bad = [i for i in c.avoid if i in dish.main or i in dish.name or i in dish.allergens]
         add("忌口", ("含 " + "、".join(bad)) if bad else "无冲突", not bad,
             "有你的忌口成分，别选这个" if bad else "没有触到忌口")
-        add("油炸", "是" if dish.is_fried else "否", not (dish.is_fried and rule["fried_limit"] == 0),
+        limit = max(rule["fried_limit"], 3) if getattr(c, "cheat", False) else rule["fried_limit"]
+        add("油炸", "是" if dish.is_fried else "否", not (dish.is_fried and limit == 0),
             "减脂/控糖期建议避开油炸" if dish.is_fried else "不是油炸类")
 
         passed = sum(1 for r in rows if r["结论"] == "合适")

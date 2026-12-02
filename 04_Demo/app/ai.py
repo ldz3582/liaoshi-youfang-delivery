@@ -70,7 +70,9 @@ def parse_request(text, profile):
             "你是校园点餐助手的意图解析器。把学生的一句话解析为 JSON，只输出 JSON，不要解释。\n"
             "字段：meal（早餐/午餐/晚餐）、goal（减脂/增肌/控糖/均衡）、budget（数字，元）、"
             "canteen（楠苑/雅苑/湖苑，未提则空字符串）、max_spicy（0不辣/1微辣/2中辣/3不限）、"
-            "avoid（食材数组，只能从给定清单选）、reply（一句不超过 30 字的中文确认）。\n"
+            "avoid（食材数组，只能从给定清单选）、"
+            "cheat（true 表示这一餐是放纵餐/想吃炸鸡汉堡奶茶等）、craving（想吃的关键词数组，可为空）、"
+            "reply（一句不超过 30 字的中文确认）。\n"
             "没提到的字段用 null，不要臆造。食材清单：" + "、".join(ALL_INGREDIENTS)
         )},
         {"role": "user", "content": f"学生原话：{text}"},
@@ -98,6 +100,9 @@ def _rule_parse(text, profile):
         "canteen": c.canteen if c.canteen in CANTEENS else (profile.get("canteen") or "楠苑"),
         "max_spicy": int(c.max_spicy),
         "avoid": avoid,
+        "cheat": bool(c.cheat),
+        "light": bool(c.light),
+        "craving": list(c.craving),
         "reply": "规则解析完成" if text else "未识别到描述，按档案默认值",
         "source": "rule",
         "raw": text or "",
@@ -129,8 +134,13 @@ def _merge_parsed(data, profile):
         goal = "均衡"
     if canteen not in CANTEENS:
         canteen = "楠苑"
+    craving = data.get("craving") or []
+    if isinstance(craving, str):
+        craving = [craving]
     return {"meal": meal, "goal": goal, "budget": max(5.0, min(50.0, budget)),
             "canteen": canteen, "max_spicy": max(0, min(3, spicy)), "avoid": avoid,
+            "cheat": bool(data.get("cheat")), "light": bool(data.get("light")),
+            "craving": [str(x)[:20] for x in craving][:5],
             "reply": str(data.get("reply") or "")[:40]}
 
 
