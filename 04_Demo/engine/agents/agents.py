@@ -215,13 +215,17 @@ class PlannerAgent:
 
         plan = best[1]
         plan.relaxations = list(relaxations)
-        if getattr(c, "craving", None) and not any(
-                matches_craving(d.name, k) for d in plan.dishes for k in c.craving):
+        if getattr(c, "craving", None):
+            missing = [k for k in c.craving
+                       if not any(matches_craving(d.name, k) for d in plan.dishes)]
+        else:
+            missing = []
+        if missing:
             plan.warnings.append(
-                f"「{'、'.join(c.craving)}」这次没排进方案："
+                f"「{'、'.join(missing)}」这次没排进方案："
                 f"预算 {c.budget:g} 元和营养目标（蛋白/热量带）卡在一起放不下。"
                 "把预算加 3~5 元再试；想单点也可以，但一杯饮料当不了正餐（蛋白和热量都不够）")
-            c.conflicts.append(f"「{'、'.join(c.craving)}」与当前预算/营养目标冲突，已在方案里说明")
+            c.conflicts.append(f"「{'、'.join(missing)}」与当前预算/营养目标冲突，已在方案里说明")
         if not buckets["蛋白"]:
             plan.warnings.append("检索到 0 个可用蛋白来源（受素食/辣度/忌口限制），本方案蛋白可能不达标")
         plan = self.reflect(plan, c, buckets)
